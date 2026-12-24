@@ -13,6 +13,8 @@ import com.example.data.PlayerProgress
 import com.example.data.PlayerStats
 import com.example.data.SavePointDef
 import com.example.data.TriggerKind
+import com.example.data.WorldDef
+import com.example.data.WorldPortalDef
 import com.example.manager.SkillTreeManager
 import com.example.ui.theme.CrimsonHp
 import com.example.ui.theme.EmberGold
@@ -28,11 +30,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Engine Thế Giới Mở "Your Adventure" (11400 x 6840 — rộng x10 diện tích):
- * - Lv.1 chỉ có đánh thường; lên cấp mở dần 4 ô kỹ năng độc lập & nhận điểm KN.
- * - Kỹ năng Ngũ Hành (Phun Lửa, Phun Nước, Phong Nhận, Đằng Trói, Thạch Bộc) + Phân Thân Ảnh + Võ Kỹ cân bằng.
- * - Phản ứng 2 hệ & 3 hệ kích hoạt tự nhiên khi phối hợp nhiều chiêu Ngũ Hành.
- * - Hỗ trợ Zoom +/- mượt mà (0.40x → 1.45x).
+ * Engine 8 Thế Giới Độc Lập "Your Adventure" (mỗi thế giới rộng 16000 x 9600):
+ * - 1 bản đồ = 1 thế giới; khi qua cổng/chọn thế giới mới sẽ tải lại toàn bộ map.
+ * - Boss HP = x10 máu Boss cũ, Tinh Anh HP = x5 máu Boss cũ.
+ * - Kỹ năng Ngũ Hành + Phân Thân Ảnh + Võ Kỹ cân bằng + Zoom +/- (0.40x → 1.45x).
  */
 class GameEngine {
 
@@ -153,8 +154,9 @@ class GameEngine {
     private var targetZoom = 1.0f
     private var cameraZoom = 1.0f
 
-    private var activeSavePointId = "sp_start"
-    private var unlockedSavePoints = mutableSetOf("sp_start")
+    private var currentWorld: WorldDef = GameCatalog.worlds.first()
+    private var activeSavePointId = "w1_sp_entry"
+    private var unlockedSavePoints = mutableSetOf("w1_sp_entry")
     private var lastRegionId = ""
 
     private var phase: GamePhase = GamePhase.EXPLORING
@@ -188,11 +190,31 @@ class GameEngine {
         targetZoom = (targetZoom - 0.18f).coerceIn(0.40f, 1.45f)
     }
 
-    fun enterOpenWorld(progress: PlayerProgress, spawnSavePointId: String = progress.lastSavePointId) {
+    fun getCurrentWorld(): WorldDef = currentWorld
+
+    fun enterWorld(worldId: String, progress: PlayerProgress, spawnSavePointId: String? = null) {
+        val targetWorld = GameCatalog.getWorldById(worldId)
+        val spId = spawnSavePointId?.takeIf { sid -> targetWorld.savePoints.any { it.id == sid } }
+            ?: targetWorld.savePoints.first().id
+        enterOpenWorld(progress, spId, explicitWorld = targetWorld)
+    }
+
+    fun enterOpenWorld(
+        progress: PlayerProgress,
+        spawnSavePointId: String = progress.lastSavePointId,
+        explicitWorld: WorldDef? = null
+    ) {
+        val targetWorld = explicitWorld ?: GameCatalog.getWorldForSavePoint(spawnSavePointId)
+        val resolvedSp = targetWorld.savePoints.find { it.id == spawnSavePointId } ?: targetWorld.savePoints.first()
+
+        currentWorld = targetWorld
         currentProgress = progress
         currentStats = SkillTreeManager.computeTotalStats(progress)
-        activeSavePointId = spawnSavePointId
-        unlockedSavePoints = progress.unlockedSavePoints.toMutableSet().apply { add("sp_start"); add(spawnSavePointId) }
+        activeSavePointId = resolvedSp.id
+        unlockedSavePoints = progress.unlockedSavePoints.toMutableSet().apply {
+            add("w1_sp_entry")
+            add(resolvedSp.id)
+        }
 
         clearPools()
         activeEnemies.clear()
@@ -265,22 +287,21 @@ class GameEngine {
         skillSystem.resetCooldowns()
         skillSystem.syncFromProgress(progress, currentStats)
 
-        val sp = GameCatalog.getSavePointById(spawnSavePointId)
         player = PlayerState(
-            x = sp.x, y = sp.y + 42f,
+            x = resolvedSp.x, y = resolvedSp.y + 52f,
             hp = currentStats.maxHp, maxHp = currentStats.maxHp,
             energy = currentStats.maxEnergy, maxEnergy = currentStats.maxEnergy
         )
         cameraX = player.x; cameraY = player.y
         phase = GamePhase.EXPLORING
-        lastRegionId = GameCatalog.getRegionAt(player.x, player.y).id
+        lastRegionId = currentWorld.id
         elapsedSec = 0f; shakeIntensity = 0f; basicAttackCd = 0f
 
-        GameCatalog.monsterCamps.forEach { spawnCamp(it) }
-        val welcomeMsg = if (progress.level == 1 && progress.skillLevels.isEmpty()) {
-            "ĐÁNH QUÁI PHÍA ĐÔNG ĐỂ LÊN LV.2 & MỞ KỸ NĂNG!"
+        currentWorld.monsterCamps.forEach { spawnCamp(it) }
+        val welcomeMsg = if (currentWorld.index == 1 && progress.level == 1 && progress.skillLevels.isEmpty()) {
+            "TG 1/8 • ĐÁNH QUÁI PHÍA ĐÔNG ĐỂ LÊN LV.2!"
         } else {
-            "${sp.regionName.uppercase()} • ${sp.name.uppercase()}"
+            "THẾ GIỚI ${currentWorld.index}/8 • ${currentWorld.name.uppercase()}"
         }
         showBanner(welcomeMsg, 3.2f)
     }
@@ -402,7 +423,12 @@ class GameEngine {
     }
 
     private fun findNearbySavePoint(): SavePointDef? =
-        GameCatalog.savePoints.firstOrNull { hypot(player.x - it.x, player.y - it.y) <= 155f }
+        currentWorld.savePoints.firstOrNull { hypot(player.x - it.x, player.y - it.y) <= 165f }
+
+    private fun findNearbyPortal(): WorldPortalDef? {
+        val portals = listOfNotNull(currentWorld.prevPortal, currentWorld.nextPortal)
+        return portals.firstOrNull { hypot(player.x - it.x, player.y - it.y) <= it.radius + 30f }
+    }
 
     private fun spawnCamp(camp: MonsterCampDef) {
         repeat(camp.count) { idx ->
@@ -3116,10 +3142,9 @@ class GameEngine {
         cameraY += (player.y - cameraY) * lerp
         cameraZoom += (targetZoom - cameraZoom) * (dt * 9f).coerceIn(0f, 1f)
 
-        val region = GameCatalog.getRegionAt(player.x, player.y)
-        if (region.id != lastRegionId) {
-            lastRegionId = region.id
-            showBanner("${region.name.uppercase()} • LV.${region.recommendedLevel}+", 2.2f)
+        if (currentWorld.id != lastRegionId) {
+            lastRegionId = currentWorld.id
+            showBanner("THẾ GIỚI ${currentWorld.index}/8 • ${currentWorld.name.uppercase()}", 2.2f)
         }
 
         if (player.dashTimer > 0f) {
@@ -3154,7 +3179,7 @@ class GameEngine {
             }
         }
 
-        GameCatalog.ambushTriggers.forEach { def ->
+        currentWorld.ambushTriggers.forEach { def ->
             val cd = ((triggerCooldowns[def.id] ?: 0f) - dt).coerceAtLeast(0f)
             triggerCooldowns[def.id] = cd
             if (cd <= 0f && def.id !in activeTriggerIds && hypot(player.x - def.x, player.y - def.y) <= def.triggerRadius) {
@@ -3162,7 +3187,7 @@ class GameEngine {
             }
         }
 
-        GameCatalog.monsterCamps.forEach { camp ->
+        currentWorld.monsterCamps.forEach { camp ->
             if (activeEnemies.none { it.campId == camp.id && it.hp > 0f }) {
                 val rem = (campRespawnTimers[camp.id] ?: 16f) - dt
                 if (rem <= 0f) {
@@ -3886,7 +3911,7 @@ class GameEngine {
         val triggerId = e.triggerId
         if (triggerId != null) {
             activeTriggerIds.remove(triggerId)
-            val def = GameCatalog.ambushTriggers.find { it.id == triggerId }
+            val def = currentWorld.ambushTriggers.find { it.id == triggerId }
             if (def != null) {
                 triggerCooldowns[triggerId] = if (def.kind == TriggerKind.BOSS) 55f else 38f
                 mats.putAll(def.materialDrops)
@@ -4168,19 +4193,29 @@ class GameEngine {
     }
 
     fun snapshot(): WorldRenderSnapshot {
-        val region = GameCatalog.getRegionAt(player.x, player.y)
         val focusedBoss = activeEnemies
-            .filter { (it.kind == EnemyKind.BOSS || it.isElite) && hypot(it.x - player.x, it.y - player.y) < 880f }
+            .filter { (it.kind == EnemyKind.BOSS || it.isElite) && hypot(it.x - player.x, it.y - player.y) < 980f }
             .minByOrNull { hypot(it.x - player.x, it.y - player.y) }
             ?.let { boss -> boss.copy(marks = boss.marks.toMutableList()) }
 
-        val triggerStates = GameCatalog.ambushTriggers.map { def ->
+        val triggerStates = currentWorld.ambushTriggers.map { def ->
             TriggerRuntimeState(def, def.id in activeTriggerIds, triggerCooldowns[def.id] ?: 0f)
         }
         return WorldRenderSnapshot(
             worldWidth = worldWidth, worldHeight = worldHeight,
+            worldId = currentWorld.id,
+            worldIndex = currentWorld.index,
+            worldName = currentWorld.name,
+            worldAccentColor = currentWorld.accentColor,
+            worldOverlayTint = currentWorld.overlayTint,
+            roadLinks = currentWorld.roadLinks,
+            prevPortal = currentWorld.prevPortal,
+            nextPortal = currentWorld.nextPortal,
+            nearbyPortal = findNearbyPortal(),
             cameraX = cameraX, cameraY = cameraY, cameraZoom = cameraZoom,
-            regionName = region.name, regionSubtitle = region.subtitle, theme = region.theme,
+            regionName = "TG ${currentWorld.index}/8 • ${currentWorld.name}",
+            regionSubtitle = currentWorld.subtitle,
+            theme = currentWorld.theme,
             phase = phase, alertBannerText = alertBannerText, elapsedSec = elapsedSec,
             shakeIntensity = shakeIntensity,
             impactFrameTimer = impactFrameTimer,
@@ -4210,7 +4245,7 @@ class GameEngine {
             equippedSkillIds = currentProgress.equippedSkills.toMap(),
             enemies = activeEnemies.map { it.copy(marks = it.marks.toMutableList()) },
             focusedBoss = focusedBoss,
-            savePoints = GameCatalog.savePoints, unlockedSavePoints = unlockedSavePoints.toSet(),
+            savePoints = currentWorld.savePoints, unlockedSavePoints = unlockedSavePoints.toSet(),
             activeSavePointId = activeSavePointId, nearbySavePoint = findNearbySavePoint(),
             triggers = triggerStates,
             elementZones = activeElementZones.map { it.copy() },

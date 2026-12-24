@@ -1,249 +1,356 @@
 package com.example.data
 
+import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.CrimsonHp
 import com.example.ui.theme.EmberGold
 import com.example.ui.theme.EmberOrange
+import com.example.ui.theme.JadeEnergy
 import com.example.ui.theme.MysticViolet
 import com.example.ui.theme.StormCyan
 
 /**
- * Kho dữ liệu tĩnh của Thế Giới Mở "Your Adventure" — mở rộng gấp 10 lần diện tích (11400 x 6840),
- * với 6 vùng đất rộng lớn, 8 Điểm Lưu Trữ, 30 bãi quái cày cấp, 4 Tinh Anh, 3 Đại Boss
- * và cây kỹ năng độc lập cân bằng (Ngũ Hành chủ động + Phân Thân + Võ Kỹ + Nội Tại).
+ * Kho dữ liệu 8 Thế Giới độc lập "Your Adventure" — mỗi thế giới là 1 bản đồ cực rộng (16000 x 9600):
+ * - 1 map = 1 thế giới (khi chuyển thế giới sẽ tải lại toàn bộ map mới).
+ * - Mỗi thế giới gồm: 4 Điểm Lưu, 12 bãi quái, 2 Tinh Anh, 1 Đại Boss, cổng tiến/lùi.
+ * - Cân bằng độ trâu mới:
+ *   • Boss HP = x10 máu Boss cũ (26,000 -> 68,000), công mạnh hơn.
+ *   • Tinh Anh HP = x5 máu Boss cũ (13,000 -> 34,000), công mạnh hơn.
  */
 object GameCatalog {
 
-    const val WORLD_WIDTH = 11400f
-    const val WORLD_HEIGHT = 6840f
+    const val WORLD_WIDTH = 16000f
+    const val WORLD_HEIGHT = 9600f
 
-    val worldRegions: List<WorldRegionDef> = listOf(
-        WorldRegionDef(
-            id = "reg_start",
-            name = "Thung Lũng Khởi Đầu",
-            subtitle = "Vùng an toàn • Trại Lữ Khách & bãi quái đầu",
-            theme = BossTheme.RAIN_VILLAGE,
-            minX = 0f, minY = 3420f, maxX = 3800f, maxY = WORLD_HEIGHT,
-            recommendedLevel = 1
-        ),
-        WorldRegionDef(
-            id = "reg_bamboo",
-            name = "Rừng Tre Sương Mù",
-            subtitle = "Rừng sâu bạt ngàn • Ẩn chứa Tinh Anh",
-            theme = BossTheme.RAIN_VILLAGE,
-            minX = 0f, minY = 0f, maxX = 3800f, maxY = 3420f,
-            recommendedLevel = 2
-        ),
-        WorldRegionDef(
-            id = "reg_rain_outpost",
-            name = "Làng Đêm Mưa",
-            subtitle = "Miếu cổ rộng lớn & Ấn ký Vô Diện Tướng",
-            theme = BossTheme.RAIN_VILLAGE,
-            minX = 3800f, minY = 3420f, maxX = 7600f, maxY = WORLD_HEIGHT,
-            recommendedLevel = 3
-        ),
-        WorldRegionDef(
-            id = "reg_ash_marsh",
-            name = "Đầm Lầy Tro Tàn",
-            subtitle = "Vùng phục kích • Huyết Kiếm Ma",
-            theme = BossTheme.EMBER_TEMPLE,
-            minX = 3800f, minY = 0f, maxX = 7600f, maxY = 3420f,
-            recommendedLevel = 4
-        ),
-        WorldRegionDef(
-            id = "reg_ember",
-            name = "Thánh Địa Hỏa Ngục",
-            subtitle = "Đồng bằng dung nham • Lãnh địa Hỏa Kỳ Lân",
-            theme = BossTheme.EMBER_TEMPLE,
-            minX = 7600f, minY = 3420f, maxX = WORLD_WIDTH, maxY = WORLD_HEIGHT,
-            recommendedLevel = 5
-        ),
-        WorldRegionDef(
-            id = "reg_astral",
-            name = "Đỉnh Hư Không",
-            subtitle = "Tinh tú cổ đài • Lãnh địa Bạch Diện Đế",
-            theme = BossTheme.ASTRAL_CITADEL,
-            minX = 7600f, minY = 0f, maxX = WORLD_WIDTH, maxY = 3420f,
-            recommendedLevel = 6
+    private fun buildWorld(
+        index: Int,
+        id: String,
+        name: String,
+        subtitle: String,
+        theme: BossTheme,
+        overlayTint: Color,
+        accentColor: Color,
+        recommendedLevel: Int,
+        campScaleBase: Float,
+        oldBossHpRef: Float,
+        elite1Name: String,
+        elite2Name: String,
+        bossName: String,
+        bossTitle: String,
+        bossDamage: Float,
+        eliteDamage: Float,
+        bossSpeed: Float,
+        eliteSpeed: Float,
+        primaryMats: Map<MaterialType, Int>,
+        prevInfo: Triple<String, Int, String>? = null,
+        nextInfo: Triple<String, Int, String>? = null
+    ): WorldDef {
+        val spEntry = SavePointDef("${id}_sp_entry", "Trạm Khởi Hành", name, theme, 2200f, 7600f)
+        val spWest = SavePointDef("${id}_sp_west", "Đài Canh Bắc", name, theme, 3400f, 2600f)
+        val spMid = SavePointDef("${id}_sp_mid", "Miếu Trung Tâm", name, theme, 8600f, 5400f)
+        val spSanctum = SavePointDef("${id}_sp_sanctum", "Thánh Điện Boss", name, theme, 13100f, 2850f)
+
+        val saveList = listOf(spEntry, spWest, spMid, spSanctum)
+        val roads = listOf(
+            spEntry.id to spWest.id,
+            spEntry.id to spMid.id,
+            spWest.id to spMid.id,
+            spMid.id to spSanctum.id
         )
-    )
 
-    // 8 Save Points connecting the 10x open world (roads rendered sequentially between them)
-    val savePoints: List<SavePointDef> = listOf(
-        SavePointDef("sp_start", "Trại Khởi Đầu", "Thung Lũng Khởi Đầu", BossTheme.RAIN_VILLAGE, 1200f, 5200f),
-        SavePointDef("sp_valley_east", "Cổng Đông Thung Lũng", "Thung Lũng Khởi Đầu", BossTheme.RAIN_VILLAGE, 3200f, 4950f),
-        SavePointDef("sp_bamboo", "Trạm Rừng Tre", "Rừng Tre Sương Mù", BossTheme.RAIN_VILLAGE, 1950f, 2050f),
-        SavePointDef("sp_rain", "Miếu Cổ Trung Tâm", "Làng Đêm Mưa", BossTheme.RAIN_VILLAGE, 5250f, 4850f),
-        SavePointDef("sp_ash", "Gò Tro Tàn", "Đầm Lầy Tro Tàn", BossTheme.EMBER_TEMPLE, 5450f, 1900f),
-        SavePointDef("sp_ember", "Trạm Đá Hỏa Ngục", "Thánh Địa Hỏa Ngục", BossTheme.EMBER_TEMPLE, 8650f, 5150f),
-        SavePointDef("sp_ember_peak", "Đài Dung Nham Bắc", "Thánh Địa Hỏa Ngục", BossTheme.EMBER_TEMPLE, 10200f, 3850f),
-        SavePointDef("sp_astral", "Cổng Đài Tinh Tú", "Đỉnh Hư Không", BossTheme.ASTRAL_CITADEL, 8750f, 1850f)
-    )
+        val camps = listOf(
+            MonsterCampDef("${id}_c1", 2950f, 7350f, 230f, 4, campScaleBase * 0.90f, theme),
+            MonsterCampDef("${id}_c2", 1800f, 5850f, 250f, 4, campScaleBase * 0.96f, theme),
+            MonsterCampDef("${id}_c3", 4650f, 8050f, 260f, 4, campScaleBase * 1.00f, theme),
+            MonsterCampDef("${id}_c4", 2650f, 4150f, 260f, 4, campScaleBase * 1.04f, theme),
+            MonsterCampDef("${id}_c5", 4950f, 1650f, 270f, 4, campScaleBase * 1.08f, theme),
+            MonsterCampDef("${id}_c6", 6900f, 7050f, 270f, 4, campScaleBase * 1.12f, theme),
+            MonsterCampDef("${id}_c7", 7450f, 3850f, 270f, 4, campScaleBase * 1.15f, theme),
+            MonsterCampDef("${id}_c8", 9350f, 2250f, 270f, 4, campScaleBase * 1.18f, theme),
+            MonsterCampDef("${id}_c9", 9900f, 8150f, 270f, 4, campScaleBase * 1.22f, theme),
+            MonsterCampDef("${id}_c10", 11850f, 4900f, 280f, 4, campScaleBase * 1.26f, theme),
+            MonsterCampDef("${id}_c11", 13650f, 7250f, 280f, 4, campScaleBase * 1.30f, theme),
+            MonsterCampDef("${id}_c12", 11450f, 1750f, 270f, 4, campScaleBase * 1.34f, theme)
+        )
 
-    val roadLinks: List<Pair<String, String>> = listOf(
-        "sp_start" to "sp_valley_east",
-        "sp_start" to "sp_bamboo",
-        "sp_valley_east" to "sp_rain",
-        "sp_bamboo" to "sp_ash",
-        "sp_rain" to "sp_ash",
-        "sp_rain" to "sp_ember",
-        "sp_ash" to "sp_astral",
-        "sp_ember" to "sp_ember_peak",
-        "sp_ember_peak" to "sp_astral"
-    )
+        // Exact user rebalance: Boss HP = oldBossHpRef * 10, Elite HP = oldBossHpRef * 5
+        val eliteHp = oldBossHpRef * 5f
+        val bossHp = oldBossHpRef * 10f
+        val eliteBars = (4 + (index + 1) / 2).coerceIn(5, 8)
+        val bossBars = (7 + (index + 1) / 2).coerceIn(8, 12)
+        val baseGold = 180 + index * 110
+        val baseXp = 210 + index * 120
 
-    // 30 Monster Camps across the massive 11400 x 6840 open world
-    val monsterCamps: List<MonsterCampDef> = listOf(
-        // === Thung Lũng Khởi Đầu (dễ cày lên Lv.2 ngay gần điểm xuất phát) ===
-        MonsterCampDef("camp_start_near", 1560f, 5120f, 190f, 4, 0.78f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_start_south", 1180f, 5950f, 220f, 4, 0.85f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_start_west", 620f, 4450f, 220f, 4, 0.90f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_start_mid", 2250f, 4700f, 240f, 4, 0.98f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_start_far", 2850f, 5880f, 240f, 4, 1.05f, BossTheme.RAIN_VILLAGE),
-
-        // === Rừng Tre Sương Mù ===
-        MonsterCampDef("camp_bamboo_1", 1100f, 2850f, 240f, 4, 1.12f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_bamboo_2", 780f, 1380f, 240f, 4, 1.18f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_bamboo_3", 2300f, 2750f, 240f, 4, 1.22f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_bamboo_4", 3150f, 1150f, 240f, 4, 1.28f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_bamboo_5", 1650f, 750f, 230f, 4, 1.32f, BossTheme.RAIN_VILLAGE),
-
-        // === Làng Đêm Mưa ===
-        MonsterCampDef("camp_rain_1", 4350f, 5650f, 250f, 4, 1.35f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_rain_2", 4550f, 4150f, 250f, 4, 1.40f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_rain_3", 5950f, 6000f, 250f, 4, 1.48f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_rain_4", 6850f, 4200f, 250f, 4, 1.55f, BossTheme.RAIN_VILLAGE),
-        MonsterCampDef("camp_rain_5", 5250f, 3680f, 230f, 4, 1.58f, BossTheme.RAIN_VILLAGE),
-
-        // === Đầm Lầy Tro Tàn ===
-        MonsterCampDef("camp_ash_1", 4350f, 2650f, 250f, 4, 1.65f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ash_2", 4500f, 1050f, 250f, 4, 1.72f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ash_3", 6250f, 2850f, 250f, 4, 1.78f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ash_4", 6950f, 1300f, 250f, 4, 1.85f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ash_5", 5500f, 620f, 240f, 4, 1.88f, BossTheme.EMBER_TEMPLE),
-
-        // === Thánh Địa Hỏa Ngục ===
-        MonsterCampDef("camp_ember_1", 8250f, 5950f, 250f, 4, 1.98f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ember_2", 8300f, 4150f, 250f, 4, 2.05f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ember_3", 9650f, 6100f, 250f, 4, 2.15f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ember_4", 10750f, 4350f, 250f, 4, 2.22f, BossTheme.EMBER_TEMPLE),
-        MonsterCampDef("camp_ember_5", 9400f, 4550f, 250f, 4, 2.25f, BossTheme.EMBER_TEMPLE),
-
-        // === Đỉnh Hư Không ===
-        MonsterCampDef("camp_astral_1", 8250f, 2750f, 250f, 4, 2.38f, BossTheme.ASTRAL_CITADEL),
-        MonsterCampDef("camp_astral_2", 8250f, 950f, 250f, 4, 2.45f, BossTheme.ASTRAL_CITADEL),
-        MonsterCampDef("camp_astral_3", 9650f, 2650f, 250f, 4, 2.55f, BossTheme.ASTRAL_CITADEL),
-        MonsterCampDef("camp_astral_4", 9850f, 750f, 250f, 4, 2.62f, BossTheme.ASTRAL_CITADEL),
-        MonsterCampDef("camp_astral_5", 10850f, 2650f, 250f, 4, 2.75f, BossTheme.ASTRAL_CITADEL)
-    )
-
-    // Hidden proximity ambush triggers: 4 Elites + 3 World Bosses
-    val ambushTriggers: List<AmbushTriggerDef> = listOf(
-        AmbushTriggerDef(
-            id = "elite_iron_bamboo",
-            kind = TriggerKind.ELITE,
-            name = "Thiết Giáp Rừng Tre",
-            title = "TINH ANH",
-            theme = BossTheme.RAIN_VILLAGE,
-            x = 2780f, y = 1850f,
-            triggerRadius = 290f,
-            maxHp = 900f, hpBars = 2,
-            damage = 24f, moveSpeed = 122f, enemyRadius = 36f,
-            goldReward = 120, xpReward = 135,
-            materialDrops = mapOf(MaterialType.IRON_SHARD to 5, MaterialType.STORM_CORE to 2),
-            primaryColor = EmberGold
-        ),
-        AmbushTriggerDef(
-            id = "elite_valley_golem",
-            kind = TriggerKind.ELITE,
-            name = "Thủ Vệ Thung Lũng",
-            title = "TINH ANH",
-            theme = BossTheme.RAIN_VILLAGE,
-            x = 2700f, y = 3980f,
-            triggerRadius = 270f,
-            maxHp = 760f, hpBars = 2,
-            damage = 21f, moveSpeed = 118f, enemyRadius = 36f,
-            goldReward = 100, xpReward = 115,
-            materialDrops = mapOf(MaterialType.IRON_SHARD to 4, MaterialType.STORM_CORE to 1),
-            primaryColor = StormCyan
-        ),
-        AmbushTriggerDef(
-            id = "elite_crimson_marsh",
-            kind = TriggerKind.ELITE,
-            name = "Huyết Kiếm Ma",
-            title = "TINH ANH",
-            theme = BossTheme.EMBER_TEMPLE,
-            x = 6150f, y = 1650f,
-            triggerRadius = 290f,
-            maxHp = 1550f, hpBars = 2,
-            damage = 31f, moveSpeed = 136f, enemyRadius = 38f,
-            goldReward = 185, xpReward = 200,
-            materialDrops = mapOf(MaterialType.IRON_SHARD to 6, MaterialType.EMBER_HEART to 2),
-            primaryColor = CrimsonHp
-        ),
-        AmbushTriggerDef(
-            id = "elite_astral_warden",
-            kind = TriggerKind.ELITE,
-            name = "Vệ Thần Tinh Tú",
-            title = "TINH ANH",
-            theme = BossTheme.ASTRAL_CITADEL,
-            x = 9550f, y = 1550f,
-            triggerRadius = 290f,
-            maxHp = 2300f, hpBars = 3,
-            damage = 38f, moveSpeed = 148f, enemyRadius = 40f,
-            goldReward = 280, xpReward = 280,
-            materialDrops = mapOf(MaterialType.STORM_CORE to 4, MaterialType.ASTRAL_DUST to 2),
-            primaryColor = StormCyan
-        ),
-
-        // === WORLD BOSSES ===
-        AmbushTriggerDef(
-            id = "boss_wraith_lord",
-            kind = TriggerKind.BOSS,
-            name = "Vô Diện Tướng",
-            title = "CHÚA TỂ BÓNG ĐÊM",
-            theme = BossTheme.RAIN_VILLAGE,
-            x = 6400f, y = 5200f,
-            triggerRadius = 340f,
-            maxHp = 2600f, hpBars = 3,
-            damage = 25f, moveSpeed = 134f, enemyRadius = 46f,
-            goldReward = 260, xpReward = 240,
-            materialDrops = mapOf(MaterialType.IRON_SHARD to 6, MaterialType.STORM_CORE to 4),
-            primaryColor = MysticViolet
-        ),
-        AmbushTriggerDef(
-            id = "boss_ember_kirin",
-            kind = TriggerKind.BOSS,
-            name = "Hỏa Kỳ Lân",
-            title = "CHIẾN THẦN LÔI HỎA",
-            theme = BossTheme.EMBER_TEMPLE,
-            x = 10450f, y = 5450f,
-            triggerRadius = 340f,
-            maxHp = 4400f, hpBars = 4,
-            damage = 33f, moveSpeed = 152f, enemyRadius = 50f,
-            goldReward = 400, xpReward = 350,
-            materialDrops = mapOf(MaterialType.IRON_SHARD to 8, MaterialType.EMBER_HEART to 4),
-            primaryColor = EmberOrange
-        ),
-        AmbushTriggerDef(
-            id = "boss_astral_arbiter",
-            kind = TriggerKind.BOSS,
-            name = "Bạch Diện Đế",
-            title = "PHÁN QUAN TINH TÚ",
-            theme = BossTheme.ASTRAL_CITADEL,
-            x = 10550f, y = 1480f,
-            triggerRadius = 360f,
-            maxHp = 6800f, hpBars = 5,
-            damage = 42f, moveSpeed = 166f, enemyRadius = 54f,
-            goldReward = 650, xpReward = 520,
-            materialDrops = mapOf(
-                MaterialType.STORM_CORE to 6,
-                MaterialType.EMBER_HEART to 4,
-                MaterialType.ASTRAL_DUST to 4
+        val triggers = listOf(
+            AmbushTriggerDef(
+                id = "${id}_elite_1",
+                kind = TriggerKind.ELITE,
+                name = elite1Name,
+                title = "TINH ANH • TG $index",
+                theme = theme,
+                x = 5600f, y = 3400f,
+                triggerRadius = 310f,
+                maxHp = eliteHp,
+                hpBars = eliteBars,
+                damage = eliteDamage,
+                moveSpeed = eliteSpeed,
+                enemyRadius = 40f,
+                goldReward = baseGold,
+                xpReward = baseXp,
+                materialDrops = primaryMats,
+                primaryColor = EmberGold
             ),
-            primaryColor = StormCyan
+            AmbushTriggerDef(
+                id = "${id}_elite_2",
+                kind = TriggerKind.ELITE,
+                name = elite2Name,
+                title = "TINH ANH • TG $index",
+                theme = theme,
+                x = 10800f, y = 6800f,
+                triggerRadius = 310f,
+                maxHp = eliteHp,
+                hpBars = eliteBars,
+                damage = eliteDamage * 1.06f,
+                moveSpeed = eliteSpeed + 4f,
+                enemyRadius = 42f,
+                goldReward = (baseGold * 1.15f).toInt(),
+                xpReward = (baseXp * 1.15f).toInt(),
+                materialDrops = primaryMats,
+                primaryColor = accentColor
+            ),
+            AmbushTriggerDef(
+                id = "${id}_boss",
+                kind = TriggerKind.BOSS,
+                name = bossName,
+                title = bossTitle,
+                theme = theme,
+                x = 13850f, y = 2150f,
+                triggerRadius = 380f,
+                maxHp = bossHp,
+                hpBars = bossBars,
+                damage = bossDamage,
+                moveSpeed = bossSpeed,
+                enemyRadius = 54f,
+                goldReward = baseGold * 2 + 180,
+                xpReward = baseXp * 2 + 160,
+                materialDrops = primaryMats.mapValues { (_, v) -> v + 2 },
+                primaryColor = accentColor
+            )
+        )
+
+        val prevPortal = prevInfo?.let { (tId, tIdx, tName) ->
+            WorldPortalDef(
+                targetWorldId = tId,
+                targetWorldIndex = tIdx,
+                targetWorldName = tName,
+                label = "VỀ TG $tIdx: $tName",
+                x = 1280f, y = 7600f,
+                radius = 190f,
+                accentColor = StormCyan
+            )
+        }
+        val nextPortal = nextInfo?.let { (tId, tIdx, tName) ->
+            WorldPortalDef(
+                targetWorldId = tId,
+                targetWorldIndex = tIdx,
+                targetWorldName = tName,
+                label = "QUA TG $tIdx: $tName",
+                x = 14950f, y = 1850f,
+                radius = 195f,
+                accentColor = accentColor
+            )
+        }
+
+        return WorldDef(
+            index = index,
+            id = id,
+            name = name,
+            subtitle = subtitle,
+            theme = theme,
+            overlayTint = overlayTint,
+            accentColor = accentColor,
+            recommendedLevel = recommendedLevel,
+            savePoints = saveList,
+            roadLinks = roads,
+            monsterCamps = camps,
+            ambushTriggers = triggers,
+            prevPortal = prevPortal,
+            nextPortal = nextPortal
+        )
+    }
+
+    val worlds: List<WorldDef> = listOf(
+        buildWorld(
+            index = 1, id = "world_1",
+            name = "Thung Lũng Mưa Ngàn",
+            subtitle = "Làng mưa yên ả • Boss Vô Diện Tướng",
+            theme = BossTheme.RAIN_VILLAGE,
+            overlayTint = Color(0x220B2A30),
+            accentColor = StormCyan,
+            recommendedLevel = 1,
+            campScaleBase = 0.85f,
+            oldBossHpRef = 2600f,
+            elite1Name = "Thiết Giáp Rừng Tre",
+            elite2Name = "Thủ Vệ Thung Lũng",
+            bossName = "Vô Diện Tướng",
+            bossTitle = "CHÚA TỂ BÓNG ĐÊM",
+            bossDamage = 55f, eliteDamage = 46f,
+            bossSpeed = 142f, eliteSpeed = 132f,
+            primaryMats = mapOf(MaterialType.IRON_SHARD to 6, MaterialType.STORM_CORE to 2),
+            nextInfo = Triple("world_2", 2, "Rừng Trúc Sương Mù")
+        ),
+        buildWorld(
+            index = 2, id = "world_2",
+            name = "Rừng Trúc Sương Mù",
+            subtitle = "Cổ mộc sâu thẳm • Boss Mộc Ảnh Yêu Vương",
+            theme = BossTheme.RAIN_VILLAGE,
+            overlayTint = Color(0x2C0E321F),
+            accentColor = JadeEnergy,
+            recommendedLevel = 2,
+            campScaleBase = 1.15f,
+            oldBossHpRef = 3100f,
+            elite1Name = "Hắc Trúc Kiếm Sĩ",
+            elite2Name = "Độc Đằng Thủ Hộ",
+            bossName = "Mộc Ảnh Yêu Vương",
+            bossTitle = "VUA RỪNG SƯƠNG MÙ",
+            bossDamage = 62f, eliteDamage = 52f,
+            bossSpeed = 148f, eliteSpeed = 136f,
+            primaryMats = mapOf(MaterialType.IRON_SHARD to 7, MaterialType.STORM_CORE to 3),
+            prevInfo = Triple("world_1", 1, "Thung Lũng Mưa Ngàn"),
+            nextInfo = Triple("world_3", 3, "Thành Phố Đêm Bão")
+        ),
+        buildWorld(
+            index = 3, id = "world_3",
+            name = "Thành Phố Đêm Bão",
+            subtitle = "Sấm chớp ngập trời • Boss Lôi Đế Thiết Giáp",
+            theme = BossTheme.RAIN_VILLAGE,
+            overlayTint = Color(0x32142048),
+            accentColor = Color(0xFF60A5FA),
+            recommendedLevel = 3,
+            campScaleBase = 1.45f,
+            oldBossHpRef = 3700f,
+            elite1Name = "Lôi Ảnh Tướng",
+            elite2Name = "Thiết Vệ Mưa Đen",
+            bossName = "Lôi Đế Thiết Giáp",
+            bossTitle = "BÁ CHỦ SẤM SÉT",
+            bossDamage = 69f, eliteDamage = 58f,
+            bossSpeed = 156f, eliteSpeed = 142f,
+            primaryMats = mapOf(MaterialType.IRON_SHARD to 8, MaterialType.STORM_CORE to 4),
+            prevInfo = Triple("world_2", 2, "Rừng Trúc Sương Mù"),
+            nextInfo = Triple("world_4", 4, "Đầm Lầy Tro Tàn")
+        ),
+        buildWorld(
+            index = 4, id = "world_4",
+            name = "Đầm Lầy Tro Tàn",
+            subtitle = "Mưa tro huyết nguyệt • Boss Huyết Ma Tướng Quân",
+            theme = BossTheme.EMBER_TEMPLE,
+            overlayTint = Color(0x30301218),
+            accentColor = CrimsonHp,
+            recommendedLevel = 4,
+            campScaleBase = 1.78f,
+            oldBossHpRef = 4400f,
+            elite1Name = "Huyết Kiếm Ma",
+            elite2Name = "Tro Tàn Đao Hồn",
+            bossName = "Huyết Ma Tướng Quân",
+            bossTitle = "THỐNG LĨNH HUYẾT NGUYỆT",
+            bossDamage = 76f, eliteDamage = 65f,
+            bossSpeed = 160f, eliteSpeed = 148f,
+            primaryMats = mapOf(MaterialType.IRON_SHARD to 9, MaterialType.EMBER_HEART to 3),
+            prevInfo = Triple("world_3", 3, "Thành Phố Đêm Bão"),
+            nextInfo = Triple("world_5", 5, "Hoang Mạc Hoàng Sa")
+        ),
+        buildWorld(
+            index = 5, id = "world_5",
+            name = "Hoang Mạc Hoàng Sa",
+            subtitle = "Cát vàng cổ mộ • Boss Hoàng Sa Cự Nhân",
+            theme = BossTheme.EMBER_TEMPLE,
+            overlayTint = Color(0x343D280E),
+            accentColor = EmberGold,
+            recommendedLevel = 5,
+            campScaleBase = 2.08f,
+            oldBossHpRef = 5100f,
+            elite1Name = "Thạch Thần Canh Mộ",
+            elite2Name = "Sa Mạc Kỵ Sĩ",
+            bossName = "Hoàng Sa Cự Nhân",
+            bossTitle = "HỘ THẦN CỔ MỘ",
+            bossDamage = 84f, eliteDamage = 71f,
+            bossSpeed = 164f, eliteSpeed = 152f,
+            primaryMats = mapOf(MaterialType.IRON_SHARD to 10, MaterialType.EMBER_HEART to 4),
+            prevInfo = Triple("world_4", 4, "Đầm Lầy Tro Tàn"),
+            nextInfo = Triple("world_6", 6, "Thánh Địa Hỏa Ngục")
+        ),
+        buildWorld(
+            index = 6, id = "world_6",
+            name = "Thánh Địa Hỏa Ngục",
+            subtitle = "Dung nham rực cháy • Boss Hỏa Kỳ Lân",
+            theme = BossTheme.EMBER_TEMPLE,
+            overlayTint = Color(0x38461408),
+            accentColor = EmberOrange,
+            recommendedLevel = 6,
+            campScaleBase = 2.38f,
+            oldBossHpRef = 5800f,
+            elite1Name = "Dung Nham Thủ Vệ",
+            elite2Name = "Hỏa Dực Quỷ Sứ",
+            bossName = "Hỏa Kỳ Lân",
+            bossTitle = "CHIẾN THẦN LÔI HỎA",
+            bossDamage = 92f, eliteDamage = 78f,
+            bossSpeed = 170f, eliteSpeed = 156f,
+            primaryMats = mapOf(MaterialType.STORM_CORE to 5, MaterialType.EMBER_HEART to 5),
+            prevInfo = Triple("world_5", 5, "Hoang Mạc Hoàng Sa"),
+            nextInfo = Triple("world_7", 7, "Cung Điện Băng Hàn")
+        ),
+        buildWorld(
+            index = 7, id = "world_7",
+            name = "Cung Điện Băng Hàn",
+            subtitle = "Băng tuyết vĩnh cửu • Boss Hàn Băng Thiên Đế",
+            theme = BossTheme.ASTRAL_CITADEL,
+            overlayTint = Color(0x340D2A44),
+            accentColor = Color(0xFF7DD3FC),
+            recommendedLevel = 7,
+            campScaleBase = 2.68f,
+            oldBossHpRef = 6300f,
+            elite1Name = "Băng Phách Chiến Thần",
+            elite2Name = "Tuyết Ảnh Thích Khách",
+            bossName = "Hàn Băng Thiên Đế",
+            bossTitle = "VUA BĂNG GIÁ",
+            bossDamage = 100f, eliteDamage = 85f,
+            bossSpeed = 175f, eliteSpeed = 161f,
+            primaryMats = mapOf(MaterialType.STORM_CORE to 6, MaterialType.ASTRAL_DUST to 4),
+            prevInfo = Triple("world_6", 6, "Thánh Địa Hỏa Ngục"),
+            nextInfo = Triple("world_8", 8, "Đỉnh Hư Không")
+        ),
+        buildWorld(
+            index = 8, id = "world_8",
+            name = "Đỉnh Hư Không",
+            subtitle = "Tinh tú cổ đài • Boss Bạch Diện Đế",
+            theme = BossTheme.ASTRAL_CITADEL,
+            overlayTint = Color(0x341D123E),
+            accentColor = MysticViolet,
+            recommendedLevel = 8,
+            campScaleBase = 3.00f,
+            oldBossHpRef = 6800f,
+            elite1Name = "Vệ Thần Tinh Tú",
+            elite2Name = "Hư Vô Phán Quan",
+            bossName = "Bạch Diện Đế",
+            bossTitle = "PHÁN QUAN TINH TÚ",
+            bossDamage = 108f, eliteDamage = 92f,
+            bossSpeed = 182f, eliteSpeed = 166f,
+            primaryMats = mapOf(
+                MaterialType.STORM_CORE to 6,
+                MaterialType.EMBER_HEART to 5,
+                MaterialType.ASTRAL_DUST to 6
+            ),
+            prevInfo = Triple("world_7", 7, "Cung Điện Băng Hàn")
         )
     )
 
+    // Convenience views / legacy compatibility
+    val savePoints: List<SavePointDef> get() = worlds.flatMap { it.savePoints }
+    val worldRegions: List<WorldRegionDef> get() = worlds.map {
+        WorldRegionDef(it.id, it.name, it.subtitle, it.theme, 0f, 0f, WORLD_WIDTH, WORLD_HEIGHT, it.recommendedLevel)
+    }
+    val roadLinks: List<Pair<String, String>> get() = worlds.first().roadLinks
+    val monsterCamps: List<MonsterCampDef> get() = worlds.first().monsterCamps
+    val ambushTriggers: List<AmbushTriggerDef> get() = worlds.first().ambushTriggers
     val stages: List<StageData> = emptyList()
 
     /**
@@ -581,7 +688,25 @@ object GameCatalog {
 
     fun getSkillById(id: String): SkillNodeData? = skillNodes.find { it.id == id }
     fun getEquipmentById(id: String): EquipmentTemplate? = equipmentTemplates.find { it.id == id }
-    fun getSavePointById(id: String): SavePointDef = savePoints.find { it.id == id } ?: savePoints.first()
+    fun getWorldById(id: String): WorldDef = worlds.find { it.id == id } ?: worlds.first()
+    fun getWorldForSavePoint(savePointId: String): WorldDef {
+        val mappedId = when (savePointId) {
+            "sp_start", "sp_valley_east" -> "world_1"
+            "sp_bamboo" -> "world_2"
+            "sp_rain" -> "world_3"
+            "sp_ash" -> "world_4"
+            "sp_ember", "sp_ember_peak" -> "world_6"
+            "sp_astral" -> "world_8"
+            else -> null
+        }
+        if (mappedId != null) return getWorldById(mappedId)
+        return worlds.firstOrNull { w -> w.savePoints.any { it.id == savePointId } } ?: worlds.first()
+    }
+    fun getSavePointById(id: String): SavePointDef {
+        val direct = worlds.asSequence().flatMap { it.savePoints.asSequence() }.firstOrNull { it.id == id }
+        if (direct != null) return direct
+        return getWorldForSavePoint(id).savePoints.first()
+    }
     fun getRegionAt(x: Float, y: Float): WorldRegionDef {
         return worldRegions.firstOrNull { x in it.minX..it.maxX && y in it.minY..it.maxY } ?: worldRegions.first()
     }

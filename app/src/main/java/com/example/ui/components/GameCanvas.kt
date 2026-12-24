@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.R
 import com.example.data.BossTheme
-import com.example.data.GameCatalog
 import com.example.data.TriggerKind
 import com.example.engine.CutInEvent
 import com.example.engine.EnemyEntity
@@ -130,31 +129,39 @@ fun GameCanvas(
                 scale(scale, scale, pivot = Offset.Zero)
                 translate(-left + shakeX, -top + shakeY)
             }) {
-                // 1. 6x4 tiled open-world biome map (11400 x 6840) with strict culling
-                val tileW = 1900
-                val tileH = 1710
-                val startCol = ((left - 80f) / tileW).toInt().coerceIn(0, 5)
-                val endCol = ((left + viewW + 80f) / tileW).toInt().coerceIn(0, 5)
-                val startRow = ((top - 80f) / tileH).toInt().coerceIn(0, 3)
-                val endRow = ((top + viewH + 80f) / tileH).toInt().coerceIn(0, 3)
+                // 1. 8x6 tiled single-world map (16000 x 9600) with strict culling
+                val tileW = 2000
+                val tileH = 1600
+                val startCol = ((left - 80f) / tileW).toInt().coerceIn(0, 7)
+                val endCol = ((left + viewW + 80f) / tileW).toInt().coerceIn(0, 7)
+                val startRow = ((top - 80f) / tileH).toInt().coerceIn(0, 5)
+                val endRow = ((top + viewH + 80f) / tileH).toInt().coerceIn(0, 5)
+                val worldTex = when (snapshot.theme) {
+                    BossTheme.RAIN_VILLAGE -> rainTex
+                    BossTheme.EMBER_TEMPLE -> emberTex
+                    BossTheme.ASTRAL_CITADEL -> astralTex
+                }
 
                 for (row in startRow..endRow) {
                     for (col in startCol..endCol) {
                         val tx = col * tileW
                         val ty = row * tileH
-                        val tex = when {
-                            col >= 4 && row < 2 -> astralTex
-                            col >= 4 && row >= 2 -> emberTex
-                            col in 2..3 && row < 2 -> emberTex
-                            else -> rainTex
-                        }
-                        drawImage(image = tex, dstOffset = IntOffset(tx, ty), dstSize = IntSize(tileW, tileH), filterQuality = FilterQuality.Low)
+                        drawImage(image = worldTex, dstOffset = IntOffset(tx, ty), dstSize = IntSize(tileW, tileH), filterQuality = FilterQuality.Low)
                     }
                 }
 
-                // Connecting stone travel roads between the 8 Save Points
-                val spMap = GameCatalog.savePoints.associateBy { it.id }
-                GameCatalog.roadLinks.forEach { (fromId, toId) ->
+                // World-specific atmospheric color wash so all 8 worlds look distinct
+                if (snapshot.worldOverlayTint.alpha > 0f) {
+                    drawRect(
+                        color = snapshot.worldOverlayTint,
+                        topLeft = Offset(left - 60f, top - 60f),
+                        size = Size(viewW + 120f, viewH + 120f)
+                    )
+                }
+
+                // Connecting stone travel roads between this world's Save Points
+                val spMap = snapshot.savePoints.associateBy { it.id }
+                snapshot.roadLinks.forEach { (fromId, toId) ->
                     val a = spMap[fromId] ?: return@forEach
                     val b = spMap[toId] ?: return@forEach
                     val minX = minOf(a.x, b.x) - 100f; val maxX = maxOf(a.x, b.x) + 100f
@@ -163,15 +170,11 @@ fun GameCanvas(
                     drawTravelRoad(a.x, a.y, b.x, b.y)
                 }
 
-                drawLine(Color.White.copy(alpha = 0.08f), Offset(3800f, 0f), Offset(3800f, snapshot.worldHeight), strokeWidth = 10f)
-                drawLine(Color.White.copy(alpha = 0.08f), Offset(7600f, 0f), Offset(7600f, snapshot.worldHeight), strokeWidth = 10f)
-                drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, 3420f), Offset(snapshot.worldWidth, 3420f), strokeWidth = 10f)
-
                 drawRect(
-                    color = StormCyan.copy(alpha = 0.55f),
+                    color = snapshot.worldAccentColor.copy(alpha = 0.65f),
                     topLeft = Offset(32f, 32f),
                     size = Size(snapshot.worldWidth - 64f, snapshot.worldHeight - 64f),
-                    style = Stroke(width = 14f)
+                    style = Stroke(width = 16f)
                 )
 
                 // 1b. Glowing elemental ground cracks under feet
@@ -208,6 +211,58 @@ fun GameCanvas(
 
                     labelPaint.color = color.toArgb()
                     drawContext.canvas.nativeCanvas.drawText(if (isActive) "★ ${sp.name}" else sp.name, sp.x, sp.y - 38f, labelPaint)
+                }
+
+                // 2b. World Transition Portals (prev / next world)
+                val portals = listOfNotNull(snapshot.prevPortal, snapshot.nextPortal)
+                portals.forEach { portal ->
+                    if (portal.x < left - 260f || portal.x > left + viewW + 260f ||
+                        portal.y < top - 280f || portal.y > top + viewH + 260f
+                    ) return@forEach
+                    val pulse = 0.5f + 0.5f * sin(snapshot.elapsedSec * 4.5f)
+                    val col = portal.accentColor
+                    // Luminous ground aura
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.55f), col.copy(alpha = 0.45f + pulse * 0.2f), Color.Transparent),
+                            center = Offset(portal.x, portal.y),
+                            radius = portal.radius * 0.95f
+                        ),
+                        radius = portal.radius * 0.95f,
+                        center = Offset(portal.x, portal.y)
+                    )
+                    // Rising portal light beam
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color.Transparent, col.copy(alpha = 0.34f + pulse * 0.16f), Color.Transparent),
+                            startY = portal.y - 260f,
+                            endY = portal.y + 40f
+                        ),
+                        topLeft = Offset(portal.x - 56f, portal.y - 260f),
+                        size = Size(112f, 300f)
+                    )
+                    // Swirling outer ring
+                    rotate(degrees = snapshot.elapsedSec * 85f, pivot = Offset(portal.x, portal.y)) {
+                        drawCircle(
+                            color = col.copy(alpha = 0.92f),
+                            radius = 74f + pulse * 8f,
+                            center = Offset(portal.x, portal.y),
+                            style = Stroke(width = 7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(28f, 16f)))
+                        )
+                    }
+                    rotate(degrees = -snapshot.elapsedSec * 120f, pivot = Offset(portal.x, portal.y)) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.92f),
+                            radius = 48f + pulse * 4f,
+                            center = Offset(portal.x, portal.y),
+                            style = Stroke(width = 4.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f)))
+                        )
+                    }
+                    drawCircle(color = col.copy(alpha = 0.85f), radius = 26f + pulse * 5f, center = Offset(portal.x, portal.y))
+                    drawCircle(color = Color.White, radius = 12f, center = Offset(portal.x, portal.y))
+
+                    labelPaint.color = col.toArgb()
+                    drawContext.canvas.nativeCanvas.drawText("◈ ${portal.label}", portal.x, portal.y - 102f, labelPaint)
                 }
 
                 // 3. Mystery Ambush Trigger Circles (Elite / Boss)

@@ -180,7 +180,7 @@ fun TitleScreen(
                 )
 
                 Text(
-                    text = "Khám phá thế giới mở rộng lớn, đánh quái cày cấp, kích hoạt Tinh Anh & 3 Đại Boss ẩn, mở Điểm Lưu và rèn thần binh.",
+                    text = "Khám phá 8 Thế Giới siêu rộng (16000 × 9600), hạ 16 Tinh Anh & 8 Đại Boss cực trâu, mở Điểm Lưu và rèn thần binh.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MistGray
                 )

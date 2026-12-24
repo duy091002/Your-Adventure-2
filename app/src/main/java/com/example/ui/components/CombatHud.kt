@@ -318,12 +318,12 @@ fun CombatHud(
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(9.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1A2538).copy(alpha = 0.88f), Color(0xFF080D17).copy(alpha = 0.88f))))
-                    .border(1.2.dp, Color(0xFF5A7194), RoundedCornerShape(9.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1A2538).copy(alpha = 0.90f), Color(0xFF080D17).copy(alpha = 0.90f))))
+                    .border(1.4.dp, snapshot.worldAccentColor.copy(alpha = 0.85f), RoundedCornerShape(9.dp))
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(snapshot.regionName, style = MaterialTheme.typography.labelLarge, color = StormCyan, fontSize = 11.sp)
+                Text(snapshot.regionName, style = MaterialTheme.typography.labelLarge, color = snapshot.worldAccentColor, fontSize = 11.sp)
                 Text(snapshot.regionSubtitle, style = MaterialTheme.typography.labelSmall, color = MistGray, fontSize = 7.sp)
             }
         }
@@ -343,14 +343,25 @@ fun CombatHud(
                         val sx = size.width / snapshot.worldWidth
                         val sy = size.height / snapshot.worldHeight
 
-                        drawLine(Color.White.copy(alpha = 0.14f), Offset(3800f * sx, 0f), Offset(3800f * sx, size.height), strokeWidth = 1f)
-                        drawLine(Color.White.copy(alpha = 0.14f), Offset(7600f * sx, 0f), Offset(7600f * sx, size.height), strokeWidth = 1f)
-                        drawLine(Color.White.copy(alpha = 0.14f), Offset(0f, 3420f * sy), Offset(size.width, 3420f * sy), strokeWidth = 1f)
+                        drawLine(Color.White.copy(alpha = 0.10f), Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height), strokeWidth = 1f)
+                        drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), strokeWidth = 1f)
+
+                        val spMap = snapshot.savePoints.associateBy { it.id }
+                        snapshot.roadLinks.forEach { (aId, bId) ->
+                            val a = spMap[aId] ?: return@forEach
+                            val b = spMap[bId] ?: return@forEach
+                            drawLine(Color.White.copy(alpha = 0.22f), Offset(a.x * sx, a.y * sy), Offset(b.x * sx, b.y * sy), strokeWidth = 1.2f)
+                        }
 
                         snapshot.savePoints.forEach { sp ->
                             val c = if (sp.id == snapshot.activeSavePointId) JadeEnergy
                             else if (sp.id in snapshot.unlockedSavePoints) StormCyan else Color.White.copy(alpha = 0.45f)
                             drawRect(color = c, topLeft = Offset(sp.x * sx - 2.5f, sp.y * sy - 2.5f), size = Size(5f, 5f))
+                        }
+
+                        listOfNotNull(snapshot.prevPortal, snapshot.nextPortal).forEach { p ->
+                            drawCircle(color = p.accentColor, radius = 3.2.dp.toPx(), center = Offset(p.x * sx, p.y * sy))
+                            drawCircle(color = Color.White, radius = 1.4.dp.toPx(), center = Offset(p.x * sx, p.y * sy))
                         }
 
                         snapshot.triggers.forEach { tr ->

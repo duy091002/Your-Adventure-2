@@ -29,8 +29,8 @@ data class PlayerSaveEntity(
     val equippedRelicId: String?,
     val clearedStagesCsv: String,
     val bestTimesJson: String,
-    val lastSavePointId: String = "sp_start",
-    val unlockedSavePointsCsv: String = "sp_start",
+    val lastSavePointId: String = "w1_sp_entry",
+    val unlockedSavePointsCsv: String = "w1_sp_entry",
     val defeatedTriggersCsv: String = ""
 )
 
@@ -137,7 +137,7 @@ class GameRepository(private val dao: PlayerSaveDao) {
                 if (k != null && v != null) bestTimes[k] = v
             }
         }
-        val unlockedSps = unlockedSavePointsCsv.split(",").filter { it.isNotBlank() }.toSet().ifEmpty { setOf("sp_start") }
+        val unlockedSps = unlockedSavePointsCsv.split(",").filter { it.isNotBlank() }.toSet().ifEmpty { setOf("w1_sp_entry") }
         val defeatedTrigs = defeatedTriggersCsv.split(",").filter { it.isNotBlank() }.toSet()
         return PlayerProgress(
             level = level,
@@ -153,7 +153,7 @@ class GameRepository(private val dao: PlayerSaveDao) {
             equippedRelicId = equippedRelicId,
             clearedStages = cleared,
             bestTimesSec = bestTimes,
-            lastSavePointId = lastSavePointId.ifBlank { "sp_start" },
+            lastSavePointId = lastSavePointId.ifBlank { "w1_sp_entry" },
             unlockedSavePoints = unlockedSps,
             defeatedTriggers = defeatedTrigs
         )

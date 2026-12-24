@@ -15,11 +15,21 @@ import com.example.engine.Vec2
 import com.example.engine.WorldRenderSnapshot
 import com.example.manager.EquipmentSystem
 import com.example.manager.SkillTreeManager
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+data class WorldLoadingState(
+    val index: Int,
+    val name: String,
+    val subtitle: String,
+    val accentColor: Color,
+    val bossHpText: String
+)
 
 enum class GameScreen {
     TITLE,
@@ -51,6 +61,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val _worldLoading = MutableStateFlow<WorldLoadingState?>(null)
+    val worldLoading: StateFlow<WorldLoadingState?> = _worldLoading.asStateFlow()
 
     // Remember whether Skill Tree / Blacksmith was opened from inside the open world
     private var returnScreenAfterSubmenu: GameScreen = GameScreen.TITLE
@@ -102,11 +115,40 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun enterOpenWorld(spawnSavePointId: String? = null) {
         val spId = spawnSavePointId ?: _progress.value.lastSavePointId
-        worldStarted = true
+        val targetWorld = GameCatalog.getWorldForSavePoint(spId)
+        travelToWorld(targetWorld.id, spId)
+    }
+
+    fun travelToWorld(targetWorldId: String, spawnSavePointId: String? = null) {
+        if (_worldLoading.value != null) return
+        val targetWorld = GameCatalog.getWorldById(targetWorldId)
+        val boss = targetWorld.ambushTriggers.firstOrNull { it.kind == com.example.data.TriggerKind.BOSS }
+        val resolvedSp = targetWorld.savePoints.find { it.id == spawnSavePointId } ?: targetWorld.savePoints.first()
+
         _isPaused.value = false
-        engine.enterOpenWorld(_progress.value, spId)
-        _renderSnapshot.value = engine.snapshot()
+        _worldLoading.value = WorldLoadingState(
+            index = targetWorld.index,
+            name = targetWorld.name,
+            subtitle = targetWorld.subtitle,
+            accentColor = targetWorld.accentColor,
+            bossHpText = boss?.let { "BOSS: ${it.name} • ${it.maxHp.toInt()} HP" } ?: ""
+        )
         _screen.value = GameScreen.BATTLE
+
+        viewModelScope.launch {
+            delay(180L)
+            worldStarted = true
+            val cur = _progress.value
+            val updated = cur.copy(
+                lastSavePointId = resolvedSp.id,
+                unlockedSavePoints = cur.unlockedSavePoints + resolvedSp.id
+            )
+            applyProgress(updated, persist = true)
+            engine.enterWorld(targetWorld.id, updated, resolvedSp.id)
+            _renderSnapshot.value = engine.snapshot()
+            delay(520L)
+            _worldLoading.value = null
+        }
     }
 
     fun respawnAtSavePoint() {
@@ -133,7 +175,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stepGame(dt: Float) {
-        if (_screen.value != GameScreen.BATTLE || _isPaused.value) return
+        if (_screen.value != GameScreen.BATTLE || _isPaused.value || _worldLoading.value != null) return
         _renderSnapshot.value = engine.step(dt)
     }
 

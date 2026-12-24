@@ -138,21 +138,45 @@ fun BattleScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = snapshot.nearbySavePoint != null && snapshot.phase != GamePhase.DEFEAT && !isPaused,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = { viewModel.saveAtNearbyCheckpoint() },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = JadeEnergy, contentColor = VoidNight),
-                    modifier = Modifier.height(48.dp).testTag("btn_save_point")
+                AnimatedVisibility(
+                    visible = snapshot.nearbyPortal != null && snapshot.phase != GamePhase.DEFEAT && !isPaused,
+                    enter = fadeIn(),
+                    exit = fadeOut()
                 ) {
-                    Icon(Icons.Filled.BookmarkAdded, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("LƯU & HỒI (${snapshot.nearbySavePoint?.name ?: ""})", style = MaterialTheme.typography.labelLarge, fontSize = 12.sp)
+                    val portal = snapshot.nearbyPortal
+                    if (portal != null) {
+                        Button(
+                            onClick = { viewModel.travelToWorld(portal.targetWorldId) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = portal.accentColor, contentColor = VoidNight),
+                            modifier = Modifier.height(48.dp).testTag("btn_world_portal")
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(portal.label, style = MaterialTheme.typography.labelLarge, fontSize = 12.sp)
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = snapshot.nearbySavePoint != null && snapshot.phase != GamePhase.DEFEAT && !isPaused,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Button(
+                        onClick = { viewModel.saveAtNearbyCheckpoint() },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = JadeEnergy, contentColor = VoidNight),
+                        modifier = Modifier.height(48.dp).testTag("btn_save_point")
+                    ) {
+                        Icon(Icons.Filled.BookmarkAdded, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("LƯU & HỒI (${snapshot.nearbySavePoint?.name ?: ""})", style = MaterialTheme.typography.labelLarge, fontSize = 12.sp)
+                    }
                 }
             }
 

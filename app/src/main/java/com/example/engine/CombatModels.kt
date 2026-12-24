@@ -6,6 +6,7 @@ import com.example.data.BossTheme
 import com.example.data.ElementType
 import com.example.data.MaterialType
 import com.example.data.SavePointDef
+import com.example.data.WorldPortalDef
 
 enum class EnemyKind { IMP, RONIN, VANGUARD, BOSS }
 enum class GamePhase { EXPLORING, BOSS_FIGHT, DEFEAT }
@@ -476,6 +477,15 @@ data class KillRewardEvent(
 data class WorldRenderSnapshot(
     val worldWidth: Float,
     val worldHeight: Float,
+    val worldId: String = "world_1",
+    val worldIndex: Int = 1,
+    val worldName: String = "Thung Lũng Mưa Ngàn",
+    val worldAccentColor: Color = Color(0xFF38BDF8),
+    val worldOverlayTint: Color = Color.Transparent,
+    val roadLinks: List<Pair<String, String>> = emptyList(),
+    val prevPortal: WorldPortalDef? = null,
+    val nextPortal: WorldPortalDef? = null,
+    val nearbyPortal: WorldPortalDef? = null,
     val cameraX: Float,
     val cameraY: Float,
     val cameraZoom: Float,

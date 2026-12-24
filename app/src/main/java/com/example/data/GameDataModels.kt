@@ -65,6 +65,34 @@ data class WorldRegionDef(
     val recommendedLevel: Int
 )
 
+data class WorldPortalDef(
+    val targetWorldId: String,
+    val targetWorldIndex: Int,
+    val targetWorldName: String,
+    val label: String,
+    val x: Float,
+    val y: Float,
+    val radius: Float = 185f,
+    val accentColor: Color
+)
+
+data class WorldDef(
+    val index: Int,
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val theme: BossTheme,
+    val overlayTint: Color,
+    val accentColor: Color,
+    val recommendedLevel: Int,
+    val savePoints: List<SavePointDef>,
+    val roadLinks: List<Pair<String, String>>,
+    val monsterCamps: List<MonsterCampDef>,
+    val ambushTriggers: List<AmbushTriggerDef>,
+    val prevPortal: WorldPortalDef? = null,
+    val nextPortal: WorldPortalDef? = null
+)
+
 data class MonsterCampDef(
     val id: String,
     val x: Float,
@@ -196,8 +224,8 @@ data class PlayerProgress(
     val clearedStages: Set<Int> = emptySet(),
     val bestTimesSec: Map<Int, Int> = emptyMap(),
     // Open world save point & discovered shrines
-    val lastSavePointId: String = "sp_start",
-    val unlockedSavePoints: Set<String> = setOf("sp_start"),
+    val lastSavePointId: String = "w1_sp_entry",
+    val unlockedSavePoints: Set<String> = setOf("w1_sp_entry"),
     val defeatedTriggers: Set<String> = emptySet()
 ) {
     val xpToNextLevel: Int
