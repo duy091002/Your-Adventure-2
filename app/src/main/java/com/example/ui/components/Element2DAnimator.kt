@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -10,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -100,6 +102,22 @@ private val LavaRed = Color(0xFFC62417)
 private val LavaOrange = Color(0xFFFF7A14)
 private val LavaYellow = Color(0xFFFFEC5C)
 private val EarthArcCyan = Color(0xFF2EF2FF)
+
+// ── Shinsu Senju & Chibaku Tensei (Hệ Thổ) Palette from user references ─────
+private val SenjuInk = Color(0xFF23130A)
+private val SenjuBackdrop = Color(0xFF0C1A24)
+private val SenjuShadow = Color(0xFFB56E2C)
+private val SenjuOchre = Color(0xFFE09747)
+private val SenjuGold = Color(0xFFF3B86A)
+private val SenjuRim = Color(0xFFFFD89B)
+
+private val PlanetInk = Color(0xFF251A22)
+private val PlanetDark = Color(0xFF473742)
+private val PlanetMid = Color(0xFF7D6257)
+private val PlanetOchre = Color(0xFFB9956A)
+private val PlanetCream = Color(0xFFEAD4A8)
+private val DustCream = Color(0xFFF5E6C2)
+private val DustWarm = Color(0xFFD6BE8F)
 
 // ── 1. Projectiles: Hand-crafted 2D Animated Elemental Projectiles ────────────
 
@@ -698,64 +716,106 @@ internal fun DrawScope.drawElementBurst2D(b: ElementSpellBurst, time: Float) {
             )
         }
         ElementBurstKind.METEOR_IMPACT -> {
-            // Crater dust + flying faceted rocks + lava flash
-            drawCircle(
+            // Chibaku Tensei impact: billowing cream-gold dust plume inside jagged hatched crater ridges
+            drawOval(
                 brush = Brush.radialGradient(
-                    listOf(LavaYellow.copy(alpha = 0.68f * fade), LavaOrange.copy(alpha = 0.42f * fade), Color.Transparent),
+                    listOf(DustCream.copy(alpha = 0.56f * fade), PlanetOchre.copy(alpha = 0.34f * fade), Color.Transparent),
                     center = Offset(b.x, b.y),
-                    radius = r * (0.4f + progress * 0.68f)
+                    radius = r * (0.48f + progress * 0.72f)
                 ),
-                radius = r * (0.4f + progress * 0.68f),
-                center = Offset(b.x, b.y)
+                topLeft = Offset(b.x - r * (0.48f + progress * 0.72f), b.y - r * (0.30f + progress * 0.44f)),
+                size = Size(r * 2f * (0.48f + progress * 0.72f), r * 2f * (0.30f + progress * 0.44f))
+            )
+            // Expanding golden-ochre shockwave ring
+            drawOval(
+                color = PlanetInk.copy(alpha = 0.72f * fade),
+                topLeft = Offset(b.x - r * (0.42f + progress * 0.68f), b.y - r * (0.24f + progress * 0.38f)),
+                size = Size(r * 2f * (0.42f + progress * 0.68f), r * 2f * (0.24f + progress * 0.38f)),
+                style = Stroke(width = 7f * fade)
             )
             drawOval(
-                color = RockDark.copy(alpha = 0.72f * fade),
-                topLeft = Offset(b.x - r * 0.75f, b.y - r * 0.36f),
-                size = Size(r * 1.5f, r * 0.72f)
+                color = DustCream.copy(alpha = 0.90f * fade),
+                topLeft = Offset(b.x - r * (0.42f + progress * 0.68f), b.y - r * (0.24f + progress * 0.38f)),
+                size = Size(r * 2f * (0.42f + progress * 0.68f), r * 2f * (0.24f + progress * 0.38f)),
+                style = Stroke(width = 3.2f * fade)
             )
-            for (i in 0 until 6) {
-                val a = (i / 6f) * (PI * 2f).toFloat() + b.seed
-                val d = r * (0.2f + progress * 0.72f)
-                drawFacetedBoulder(
-                    b.x + cos(a) * d,
-                    b.y + sin(a) * d * 0.62f - sin(progress * PI.toFloat()) * 42f,
-                    12f * (1f - progress * 0.3f),
-                    time * 8f + i,
-                    magma = i % 2 == 0
-                )
+            // Jagged ink-hatched crater ridges + billowing cream dust plume erupting straight up
+            drawCraterDustPlume(b.x, b.y, r, progress, fade, b.seed.toFloat())
+            // Scattered fractured planetoid chunks blasted outward
+            for (i in 0 until 7) {
+                val a = (i / 7f) * (PI * 2f).toFloat() + b.seed
+                val d = r * (0.22f + progress * 0.80f)
+                val cx = b.x + cos(a) * d
+                val cy = b.y + sin(a) * d * 0.56f - sin(progress * PI.toFloat()) * (56f + (i % 3) * 18f)
+                val s = (9f + (i % 3) * 3.5f) * (1f - progress * 0.28f)
+                drawChibakuDebrisChunk(cx, cy, s, time * 7f + i * 1.4f, fade)
             }
         }
         ElementBurstKind.HOA_THAN_SLAM -> {
-            // Earth-shattering golden-stone ring + radial earth spikes
-            drawCircle(
+            // Shinsu Senju slam: golden-ochre palm shockwaves + ink-hatched rock crater + billowing cream dust
+            val ringW = r * (0.38f + progress * 0.72f)
+            val ringH = r * (0.22f + progress * 0.42f)
+            drawOval(
                 brush = Brush.radialGradient(
-                    listOf(FireGold.copy(alpha = 0.54f * fade), RockLight.copy(alpha = 0.35f * fade), Color.Transparent),
+                    listOf(SenjuRim.copy(alpha = 0.64f * fade), SenjuOchre.copy(alpha = 0.38f * fade), Color.Transparent),
                     center = Offset(b.x, b.y),
-                    radius = r * (0.35f + progress * 0.72f)
+                    radius = ringW * 1.05f
                 ),
-                radius = r * (0.35f + progress * 0.72f),
-                center = Offset(b.x, b.y)
+                topLeft = Offset(b.x - ringW * 1.05f, b.y - ringH * 1.25f),
+                size = Size(ringW * 2.1f, ringH * 2.5f)
+            )
+            // Outer ink-outlined ochre slam ring
+            drawOval(
+                color = SenjuInk.copy(alpha = 0.82f * fade),
+                topLeft = Offset(b.x - ringW, b.y - ringH),
+                size = Size(ringW * 2f, ringH * 2f),
+                style = Stroke(width = 8.5f * fade)
             )
             drawOval(
-                color = FireGold.copy(alpha = 0.90f * fade),
-                topLeft = Offset(b.x - r * (0.35f + progress * 0.65f), b.y - r * (0.22f + progress * 0.36f)),
-                size = Size(r * 2f * (0.35f + progress * 0.65f), r * 2f * (0.22f + progress * 0.36f)),
-                style = Stroke(width = 7f * fade)
+                color = SenjuGold.copy(alpha = 0.94f * fade),
+                topLeft = Offset(b.x - ringW, b.y - ringH),
+                size = Size(ringW * 2f, ringH * 2f),
+                style = Stroke(width = 4.2f * fade)
             )
+            // 4 colossal golden-ochre Senju open-palm strikes slamming outward!
+            for (i in 0 until 4) {
+                val a = (i / 4f) * (PI * 2f).toFloat() + b.seed * 0.5f + PI.toFloat() * 0.25f
+                val dist = r * (0.26f + progress * 0.52f)
+                val px = b.x + cos(a) * dist
+                val py = b.y + sin(a) * dist * 0.56f - 10f * fade
+                val deg = Math.toDegrees(a.toDouble()).toFloat()
+                drawSenjuPalmStrike(px, py, deg, size = (28f + progress * 16f) * (0.72f + fade * 0.35f), alpha = fade * 0.92f)
+            }
+            // Billowing dust plume + ink-hatched stone spikes erupting around the slam
+            drawCraterDustPlume(b.x, b.y + 4f, r * 0.86f, progress, fade * 0.9f, b.seed + 1.2f)
             for (i in 0 until 8) {
                 val a = (i / 8f) * (PI * 2f).toFloat()
-                val d = r * (0.28f + progress * 0.56f)
+                val d = r * (0.30f + progress * 0.58f)
                 val sx = b.x + cos(a) * d
-                val sy = b.y + sin(a) * d * 0.64f
-                val h = 38f * fade
+                val sy = b.y + sin(a) * d * 0.60f
+                val h = (38f + (i % 2) * 14f) * fade
+                val w = 10f + (i % 3) * 2.5f
                 val spike = Path().apply {
-                    moveTo(sx - 9f, sy + 6f)
+                    moveTo(sx - w, sy + 6f)
+                    lineTo(sx - w * 0.22f, sy - h * 0.65f)
                     lineTo(sx, sy - h)
-                    lineTo(sx + 9f, sy + 6f)
+                    lineTo(sx + w * 0.35f, sy - h * 0.52f)
+                    lineTo(sx + w, sy + 6f)
                     close()
                 }
-                drawPath(spike, color = if (i % 2 == 0) RockMid else RockLight)
-                drawPath(spike, color = FireGold.copy(alpha = 0.75f * fade), style = Stroke(width = 2.0f))
+                drawPath(spike, color = if (i % 2 == 0) SenjuOchre else PlanetMid)
+                drawPath(
+                    Path().apply {
+                        moveTo(sx, sy - h)
+                        lineTo(sx + w * 0.35f, sy - h * 0.52f)
+                        lineTo(sx + w, sy + 6f)
+                        lineTo(sx + 1f, sy + 6f)
+                        close()
+                    },
+                    color = SenjuShadow.copy(alpha = 0.72f * fade)
+                )
+                drawLine(SenjuInk.copy(alpha = 0.8f * fade), Offset(sx - w * 0.45f, sy - h * 0.2f), Offset(sx + w * 0.42f, sy - h * 0.44f), strokeWidth = 1.6f)
+                drawPath(spike, color = SenjuInk.copy(alpha = 0.92f * fade), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
             }
         }
     }
@@ -2682,95 +2742,658 @@ internal fun DrawScope.drawMocChannelVfx2D(player: PlayerState, time: Float) {
     drawMokutonLotus(tipX, tipY, size = 10f + ratio * 6f, openProgress = 0.4f + ratio * 0.6f, time = time * 1.5f, fade = 0.90f)
 }
 
+// ── Shinsu Senju & Chibaku Tensei Manga Primitives ───────────────────────────
+
+private fun DrawScope.drawSenjuArm(
+    baseX: Float,
+    baseY: Float,
+    angleDeg: Float,
+    length: Float,
+    width: Float,
+    alpha: Float,
+    flipThumb: Boolean,
+    variantSeed: Int
+) {
+    withTransform({
+        translate(left = baseX, top = baseY)
+        rotate(degrees = angleDeg, pivot = Offset.Zero)
+    }) {
+        val w = width
+        val forearmLen = length * 0.78f
+        val palmLen = length * 0.22f
+        val thumbDir = if (flipThumb) -1f else 1f
+
+        // Subtle scalloped wooden side notches flanking the carved arm (from reference)
+        for (n in 1..3) {
+            val ny = -forearmLen * (n * 0.24f)
+            val nw = w * 0.64f
+            drawOval(
+                color = SenjuShadow.copy(alpha = alpha),
+                topLeft = Offset(-nw - 1.5f, ny - 4.5f),
+                size = Size(nw * 2f + 3f, 9f)
+            )
+            drawOval(
+                color = SenjuInk.copy(alpha = alpha * 0.9f),
+                topLeft = Offset(-nw - 1.5f, ny - 4.5f),
+                size = Size(nw * 2f + 3f, 9f),
+                style = Stroke(width = 1.4f)
+            )
+        }
+
+        // Main tapered forearm shaft (slightly waisted near wrist for anime statue silhouette)
+        val armPath = Path().apply {
+            moveTo(-w * 0.48f, 0f)
+            lineTo(-w * 0.56f, -forearmLen * 0.34f)
+            lineTo(-w * 0.38f, -forearmLen * 0.68f)
+            lineTo(-w * 0.46f, -forearmLen)
+            lineTo(w * 0.46f, -forearmLen)
+            lineTo(w * 0.38f, -forearmLen * 0.68f)
+            lineTo(w * 0.56f, -forearmLen * 0.34f)
+            lineTo(w * 0.48f, 0f)
+            close()
+        }
+        drawPath(
+            path = armPath,
+            brush = Brush.horizontalGradient(
+                listOf(SenjuShadow.copy(alpha = alpha), SenjuOchre.copy(alpha = alpha), SenjuGold.copy(alpha = alpha)),
+                startX = -w * 0.6f,
+                endX = w * 0.6f
+            )
+        )
+        drawPath(
+            path = armPath,
+            color = SenjuInk.copy(alpha = alpha),
+            style = Stroke(width = 1.9f, join = StrokeJoin.Round)
+        )
+
+        // Carved oblique manga crack/hatch marks along the wooden arm
+        val hBase = -forearmLen * (0.28f + (variantSeed % 3) * 0.14f)
+        drawLine(
+            color = SenjuInk.copy(alpha = alpha * 0.78f),
+            start = Offset(-w * 0.40f, hBase),
+            end = Offset(w * 0.32f, hBase - w * 0.75f),
+            strokeWidth = 1.2f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = SenjuInk.copy(alpha = alpha * 0.62f),
+            start = Offset(-w * 0.25f, hBase - forearmLen * 0.24f),
+            end = Offset(w * 0.38f, hBase - forearmLen * 0.30f),
+            strokeWidth = 1.1f,
+            cap = StrokeCap.Round
+        )
+
+        // Stylized raised open palm with thumb + 4 straight vertical fingers
+        val palmTop = -forearmLen - palmLen * 0.46f
+        val palmW = w * 0.56f
+        val palmPath = Path().apply {
+            moveTo(-palmW * 0.80f, -forearmLen + 1f)
+            if (thumbDir < 0f) {
+                lineTo(-palmW * 1.48f, -forearmLen - palmLen * 0.22f)
+                lineTo(-palmW * 1.20f, -forearmLen - palmLen * 0.46f)
+                lineTo(-palmW * 0.72f, palmTop)
+            } else {
+                lineTo(-palmW * 0.92f, palmTop)
+            }
+            lineTo(-palmW * 0.80f, -length)
+            lineTo(palmW * 0.76f, -length)
+            if (thumbDir > 0f) {
+                lineTo(palmW * 0.72f, palmTop)
+                lineTo(palmW * 1.20f, -forearmLen - palmLen * 0.46f)
+                lineTo(palmW * 1.48f, -forearmLen - palmLen * 0.22f)
+            } else {
+                lineTo(palmW * 0.92f, palmTop)
+            }
+            lineTo(palmW * 0.80f, -forearmLen + 1f)
+            close()
+        }
+        drawPath(palmPath, color = SenjuGold.copy(alpha = alpha))
+        drawPath(palmPath, color = SenjuInk.copy(alpha = alpha), style = Stroke(width = 1.7f, join = StrokeJoin.Round))
+        // 3 finger divider ink lines
+        for (f in -1..1) {
+            val fx = f * palmW * 0.38f
+            drawLine(
+                color = SenjuInk.copy(alpha = alpha * 0.86f),
+                start = Offset(fx, -length + 1f),
+                end = Offset(fx, palmTop + 2f),
+                strokeWidth = 1.15f
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSenjuPalmStrike(
+    cx: Float,
+    cy: Float,
+    angleDeg: Float,
+    size: Float,
+    alpha: Float
+) {
+    withTransform({
+        translate(left = cx, top = cy)
+        rotate(degrees = angleDeg + 90f, pivot = Offset.Zero)
+    }) {
+        val hw = size * 0.46f
+        val palmPath = Path().apply {
+            moveTo(-hw * 0.7f, size * 0.48f)
+            lineTo(-hw * 1.38f, size * 0.08f)
+            lineTo(-hw * 1.05f, -size * 0.14f)
+            lineTo(-hw * 0.72f, -size * 0.08f)
+            lineTo(-hw * 0.78f, -size * 0.78f)
+            lineTo(hw * 0.78f, -size * 0.78f)
+            lineTo(hw * 0.84f, size * 0.12f)
+            lineTo(hw * 0.65f, size * 0.48f)
+            close()
+        }
+        drawPath(
+            palmPath,
+            brush = Brush.verticalGradient(
+                listOf(SenjuRim.copy(alpha = alpha), SenjuGold.copy(alpha = alpha), SenjuShadow.copy(alpha = alpha)),
+                startY = -size * 0.8f,
+                endY = size * 0.5f
+            )
+        )
+        drawPath(palmPath, color = SenjuInk.copy(alpha = alpha), style = Stroke(width = 2.4f, join = StrokeJoin.Round))
+        for (f in -1..1) {
+            val fx = f * hw * 0.36f
+            drawLine(
+                color = SenjuInk.copy(alpha = alpha * 0.85f),
+                start = Offset(fx, -size * 0.76f),
+                end = Offset(fx, -size * 0.12f),
+                strokeWidth = 1.6f
+            )
+        }
+        // Palm crease arc
+        drawLine(
+            color = SenjuInk.copy(alpha = alpha * 0.68f),
+            start = Offset(-hw * 0.55f, size * 0.16f),
+            end = Offset(hw * 0.48f, size * 0.02f),
+            strokeWidth = 1.5f
+        )
+    }
+}
+
+private fun DrawScope.drawChibakuDebrisChunk(
+    cx: Float,
+    cy: Float,
+    size: Float,
+    rotRad: Float,
+    alpha: Float
+) {
+    withTransform({
+        translate(left = cx, top = cy)
+        rotate(degrees = Math.toDegrees(rotRad.toDouble()).toFloat(), pivot = Offset.Zero)
+    }) {
+        val poly = Path().apply {
+            moveTo(-size * 0.85f, -size * 0.25f)
+            lineTo(-size * 0.18f, -size * 0.92f)
+            lineTo(size * 0.80f, -size * 0.42f)
+            lineTo(size * 0.65f, size * 0.58f)
+            lineTo(-size * 0.35f, size * 0.82f)
+            close()
+        }
+        drawPath(poly, color = PlanetDark.copy(alpha = alpha))
+        drawPath(
+            Path().apply {
+                moveTo(-size * 0.85f, -size * 0.25f)
+                lineTo(-size * 0.18f, -size * 0.92f)
+                lineTo(size * 0.80f, -size * 0.42f)
+                lineTo(0f, size * 0.05f)
+                close()
+            },
+            color = PlanetOchre.copy(alpha = alpha * 0.92f)
+        )
+        drawPath(poly, color = PlanetInk.copy(alpha = alpha), style = Stroke(width = 1.8f, join = StrokeJoin.Round))
+    }
+}
+
+private fun DrawScope.drawStylizedCloudBand(
+    cx: Float,
+    cy: Float,
+    halfW: Float,
+    height: Float,
+    alpha: Float
+) {
+    val cloud = Path().apply {
+        moveTo(cx - halfW, cy + height * 0.24f)
+        cubicTo(cx - halfW * 0.86f, cy - height * 0.26f, cx - halfW * 0.56f, cy - height * 0.65f, cx - halfW * 0.34f, cy - height * 0.42f)
+        cubicTo(cx - halfW * 0.16f, cy - height * 0.98f, cx + halfW * 0.18f, cy - height * 0.94f, cx + halfW * 0.32f, cy - height * 0.36f)
+        cubicTo(cx + halfW * 0.58f, cy - height * 0.56f, cx + halfW * 0.86f, cy - height * 0.16f, cx + halfW, cy + height * 0.24f)
+        lineTo(cx - halfW, cy + height * 0.24f)
+        close()
+    }
+    drawPath(
+        cloud,
+        brush = Brush.verticalGradient(
+            listOf(DustCream.copy(alpha = alpha), DustWarm.copy(alpha = alpha * 0.86f)),
+            startY = cy - height,
+            endY = cy + height * 0.3f
+        )
+    )
+    drawLine(
+        color = PlanetMid.copy(alpha = alpha * 0.55f),
+        start = Offset(cx - halfW * 0.82f, cy + height * 0.18f),
+        end = Offset(cx + halfW * 0.78f, cy + height * 0.18f),
+        strokeWidth = 1.5f
+    )
+}
+
+private fun DrawScope.drawChibakuPlanetoid(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    rotRad: Float,
+    alpha: Float,
+    time: Float
+) {
+    // Crumbling rock debris shards trailing straight beneath the floating planetoid
+    for (i in 0 until 12) {
+        val seed = i * 2.13f
+        val xOff = sin(seed * 3.1f) * radius * 0.86f
+        val drop = radius * 0.82f + ((time * 90f + i * 21f) % (radius * 1.15f))
+        val shardFade = (1f - (drop - radius * 0.82f) / (radius * 1.15f)).coerceIn(0f, 1f) * alpha
+        val shardSize = 4f + (i % 4) * 2.2f
+        drawChibakuDebrisChunk(cx + xOff, cy + drop, shardSize, rotRad + i * 0.8f, shardFade * 0.92f)
+    }
+
+    // Main cracked mosaic boulder sphere (sunlit cream-ochre top-right → deep umber-violet underside)
+    val spherePath = Path().apply {
+        addOval(Rect(cx - radius, cy - radius, cx + radius, cy + radius))
+    }
+    drawPath(
+        spherePath,
+        brush = Brush.radialGradient(
+            colors = listOf(
+                PlanetCream.copy(alpha = alpha),
+                PlanetOchre.copy(alpha = alpha),
+                PlanetMid.copy(alpha = alpha),
+                PlanetDark.copy(alpha = alpha)
+            ),
+            center = Offset(cx + radius * 0.30f, cy - radius * 0.34f),
+            radius = radius * 1.52f
+        )
+    )
+
+    // Clip mosaic Voronoi fracture lines & shading hatches inside the sphere
+    clipPath(spherePath) {
+        // Shaded crescent underside shadow band
+        drawOval(
+            color = PlanetDark.copy(alpha = 0.56f * alpha),
+            topLeft = Offset(cx - radius * 1.08f, cy + radius * 0.24f),
+            size = Size(radius * 2.16f, radius * 1.15f)
+        )
+        // Subtle sunlit boulder facet domes on the upper side
+        for (i in 0 until 6) {
+            val fa = (i / 6f) * (PI * 2f).toFloat() + 0.4f
+            val fx = cx + cos(fa) * radius * 0.44f
+            val fy = cy + sin(fa) * radius * 0.38f - radius * 0.08f
+            drawCircle(
+                color = (if (fy < cy) PlanetCream else PlanetMid).copy(alpha = 0.28f * alpha),
+                radius = radius * (0.20f + (i % 2) * 0.08f),
+                center = Offset(fx, fy)
+            )
+        }
+        // Bold crisscrossed dark ink fracture web resembling fused boulders (Chibaku Tensei!)
+        val cracks = listOf(
+            listOf(Offset(-0.92f, -0.18f), Offset(-0.42f, -0.46f), Offset(0.18f, -0.34f), Offset(0.76f, -0.58f)),
+            listOf(Offset(-0.88f, 0.26f), Offset(-0.28f, 0.02f), Offset(0.28f, 0.16f), Offset(0.92f, -0.06f)),
+            listOf(Offset(-0.62f, 0.78f), Offset(-0.14f, 0.42f), Offset(0.46f, 0.52f), Offset(0.84f, 0.32f)),
+            listOf(Offset(-0.44f, -0.88f), Offset(-0.34f, -0.36f), Offset(-0.24f, 0.12f), Offset(-0.48f, 0.72f)),
+            listOf(Offset(0.14f, -0.94f), Offset(0.20f, -0.30f), Offset(0.12f, 0.28f), Offset(0.26f, 0.88f)),
+            listOf(Offset(0.56f, -0.74f), Offset(0.48f, -0.14f), Offset(0.62f, 0.40f))
+        )
+        cracks.forEach { pts ->
+            val p = Path().apply {
+                moveTo(cx + pts[0].x * radius, cy + pts[0].y * radius)
+                for (k in 1 until pts.size) {
+                    lineTo(cx + pts[k].x * radius, cy + pts[k].y * radius)
+                }
+            }
+            drawPath(p, color = PlanetInk.copy(alpha = 0.88f * alpha), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+        }
+        // Fine dark underside hatch lines
+        for (h in -3..3) {
+            val hx = cx + h * radius * 0.22f
+            drawLine(
+                color = PlanetInk.copy(alpha = 0.52f * alpha),
+                start = Offset(hx - 6f, cy + radius * 0.50f),
+                end = Offset(hx + 10f, cy + radius * 0.90f),
+                strokeWidth = 1.6f
+            )
+        }
+        // Crisp sunlit upper-right rim crescent
+        drawArc(
+            color = DustCream.copy(alpha = 0.72f * alpha),
+            startAngle = -85f,
+            sweepAngle = 78f,
+            useCenter = false,
+            topLeft = Offset(cx - radius + 2f, cy - radius + 2f),
+            size = Size(radius * 2f - 4f, radius * 2f - 4f),
+            style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+        )
+    }
+
+    // Bold dark manga outer rim
+    drawCircle(
+        color = PlanetInk.copy(alpha = alpha),
+        radius = radius,
+        center = Offset(cx, cy),
+        style = Stroke(width = 3.2f)
+    )
+
+    // Stylized horizontal cream cloud band slicing cleanly across the sphere (Image 2 signature!)
+    drawStylizedCloudBand(cx + radius * 0.28f, cy + radius * 0.14f, radius * 1.18f, radius * 0.34f, alpha * 0.95f)
+}
+
+private fun DrawScope.drawCraterDustPlume(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    progress: Float,
+    fade: Float,
+    seed: Float
+) {
+    // 1. Rear jagged dark ink-hatched rock crater rim ridges
+    val ridgeCount = 6
+    for (i in 0 until ridgeCount) {
+        val t = (i / (ridgeCount - 1f)) - 0.5f
+        val rx = cx + t * radius * 1.55f
+        val rw = radius * 0.34f
+        val rh = radius * (0.34f + (if (i % 2 == 0) 0.16f else 0.04f)) * (0.65f + progress * 0.45f)
+        val ridge = Path().apply {
+            moveTo(rx - rw, cy + 10f)
+            lineTo(rx - rw * 0.25f, cy - rh * 0.76f)
+            lineTo(rx + (sin(seed + i) * 6f), cy - rh)
+            lineTo(rx + rw * 0.35f, cy - rh * 0.62f)
+            lineTo(rx + rw, cy + 10f)
+            close()
+        }
+        drawPath(ridge, color = if (i % 2 == 0) PlanetMid.copy(alpha = 0.88f * fade) else PlanetDark.copy(alpha = 0.88f * fade))
+        // Diagonal ink hatch lines across the rock wall
+        for (h in 0..2) {
+            val hy = cy - rh * (0.18f + h * 0.22f)
+            drawLine(
+                color = PlanetInk.copy(alpha = 0.68f * fade),
+                start = Offset(rx - rw * 0.42f, hy + 8f),
+                end = Offset(rx + rw * 0.34f, hy - 6f),
+                strokeWidth = 1.5f
+            )
+        }
+        drawPath(ridge, color = PlanetInk.copy(alpha = 0.92f * fade), style = Stroke(width = 2.1f, join = StrokeJoin.Round))
+    }
+
+    // 2. Billowing cream-gold dust plume erupting straight upward from crater center (Image 2!)
+    val plumeH = radius * (0.58f + progress * 0.95f)
+    val plumeW = radius * (0.62f + progress * 0.36f)
+    val plumePath = Path().apply {
+        moveTo(cx - plumeW, cy + 12f)
+        cubicTo(cx - plumeW * 0.88f, cy - plumeH * 0.38f, cx - plumeW * 0.45f, cy - plumeH * 0.52f, cx - plumeW * 0.28f, cy - plumeH * 0.74f)
+        cubicTo(cx - plumeW * 0.14f, cy - plumeH * 1.12f, cx + plumeW * 0.14f, cy - plumeH * 1.12f, cx + plumeW * 0.26f, cy - plumeH * 0.76f)
+        cubicTo(cx + plumeW * 0.48f, cy - plumeH * 0.48f, cx + plumeW * 0.88f, cy - plumeH * 0.34f, cx + plumeW, cy + 12f)
+        close()
+    }
+    drawPath(
+        plumePath,
+        brush = Brush.verticalGradient(
+            listOf(DustCream.copy(alpha = 0.96f * fade), DustWarm.copy(alpha = 0.88f * fade)),
+            startY = cy - plumeH,
+            endY = cy + 14f
+        )
+    )
+    drawPath(plumePath, color = PlanetMid.copy(alpha = 0.48f * fade), style = Stroke(width = 1.8f, join = StrokeJoin.Round))
+
+    // Billowing rounded puff lobes along the plume flanks
+    for (p in -2..2) {
+        val px = cx + p * plumeW * 0.34f
+        val py = cy - (if (p == 0) plumeH * 0.42f else plumeH * 0.22f) + abs(p) * 6f
+        drawCircle(
+            color = DustCream.copy(alpha = 0.82f * fade),
+            radius = radius * (0.20f - abs(p) * 0.025f) * (0.85f + progress * 0.35f),
+            center = Offset(px, py)
+        )
+    }
+}
+
 internal fun DrawScope.drawMeteor2D(m: MeteorSnapshot, time: Float) {
     val prog = (1f - (m.delayRemaining / m.maxDelay.coerceAtLeast(0.01f))).coerceIn(0f, 1f)
     val r = m.radius
 
-    // 1. Ground impact telegraph circle
+    // 1. Crisp ochre-cream ground impact telegraph circle + growing shadow underneath planetoid
     drawOval(
-        color = LavaOrange.copy(alpha = 0.14f + prog * 0.28f),
-        topLeft = Offset(m.targetX - r, m.targetY - r * 0.68f),
-        size = Size(r * 2f, r * 1.36f)
+        color = PlanetDark.copy(alpha = 0.20f + prog * 0.38f),
+        topLeft = Offset(m.targetX - r * (0.55f + prog * 0.45f), m.targetY - r * 0.62f * (0.55f + prog * 0.45f)),
+        size = Size(r * 2f * (0.55f + prog * 0.45f), r * 1.24f * (0.55f + prog * 0.45f))
     )
     drawOval(
-        color = FireGold.copy(alpha = 0.75f + prog * 0.25f),
-        topLeft = Offset(m.targetX - r, m.targetY - r * 0.68f),
-        size = Size(r * 2f, r * 1.36f),
+        color = PlanetOchre.copy(alpha = 0.14f + prog * 0.22f),
+        topLeft = Offset(m.targetX - r, m.targetY - r * 0.66f),
+        size = Size(r * 2f, r * 1.32f)
+    )
+    drawOval(
+        color = DustCream.copy(alpha = 0.85f + prog * 0.15f),
+        topLeft = Offset(m.targetX - r, m.targetY - r * 0.66f),
+        size = Size(r * 2f, r * 1.32f),
         style = Stroke(width = 3.2f)
     )
     // Shrinking inner ring locking onto 0.5s impact timing
-    val innerScale = (1f - prog).coerceIn(0.06f, 1f)
+    val innerScale = (1f - prog).coerceIn(0.08f, 1f)
     drawOval(
-        color = LavaRed.copy(alpha = 0.85f),
-        topLeft = Offset(m.targetX - r * innerScale, m.targetY - r * 0.68f * innerScale),
-        size = Size(r * 2f * innerScale, r * 1.36f * innerScale),
-        style = Stroke(width = 2.6f)
+        color = SenjuOchre.copy(alpha = 0.92f),
+        topLeft = Offset(m.targetX - r * innerScale, m.targetY - r * 0.66f * innerScale),
+        size = Size(r * 2f * innerScale, r * 1.32f * innerScale),
+        style = Stroke(width = 2.8f)
     )
 
-    // 2. Falling blazing meteor boulder streaking from top-right sky
-    val fallHeight = (1f - prog) * 390f
-    val bx = m.targetX + (1f - prog) * 140f
+    // 2. Massive Chibaku Tensei cracked mosaic planetoid descending from sky with cloud band & falling debris!
+    val fallHeight = (1f - prog) * 350f + 26f
+    val bx = m.targetX + (1f - prog) * 90f
     val by = m.targetY - fallHeight
-    // Fiery diagonal trail
+    // Subtle atmospheric descent streak behind the planetoid
     drawLine(
         brush = Brush.linearGradient(
-            listOf(Color.Transparent, LavaOrange.copy(alpha = 0.7f), FireGold),
-            start = Offset(bx + 68f, by - 135f),
+            listOf(Color.Transparent, DustWarm.copy(alpha = 0.36f), DustCream.copy(alpha = 0.62f)),
+            start = Offset(bx + 44f, by - 120f),
             end = Offset(bx, by)
         ),
-        start = Offset(bx + 68f, by - 135f),
+        start = Offset(bx + 44f, by - 120f),
         end = Offset(bx, by),
-        strokeWidth = 22f + prog * 10f,
+        strokeWidth = 36f + prog * 18f,
         cap = StrokeCap.Round
     )
-    drawFacetedBoulder(bx, by, 24f + prog * 8f, time * 10f + m.id, magma = true)
+    val planetRadius = 40f + prog * 12f
+    drawChibakuPlanetoid(bx, by, planetRadius, time * 1.4f + m.id, alpha = 0.96f, time = time + m.id)
 }
 
 internal fun DrawScope.drawHoaThanAura2D(player: PlayerState, time: Float) {
     val remainRatio = (player.hoaThanTimer / player.hoaThanMaxTimer.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-    val pulse = 0.5f + 0.5f * sin(time * 9f)
-    val r = 64f + pulse * 6f
+    val pulse = 0.5f + 0.5f * sin(time * 7.5f)
+    val px = player.x
+    val py = player.y
+    val haloPivotY = py - 8f
 
-    // Glowing earth-gold ground circle
+    // 1. Deep navy-slate spiritual backdrop aura so golden-ochre Senju arms pop vividly (Image 1!)
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(
+                SenjuBackdrop.copy(alpha = 0.56f),
+                SenjuShadow.copy(alpha = 0.24f + pulse * 0.08f),
+                Color.Transparent
+            ),
+            center = Offset(px, haloPivotY - 38f),
+            radius = 152f + pulse * 6f
+        ),
+        radius = 152f + pulse * 6f,
+        center = Offset(px, haloPivotY - 38f)
+    )
+
+    // 2. Grounded earth-gold countdown ring showing Hóa Thần remaining duration
+    val ringR = 64f + pulse * 5f
     drawOval(
         brush = Brush.radialGradient(
-            listOf(FireGold.copy(alpha = 0.28f), RockMid.copy(alpha = 0.26f), Color.Transparent),
-            center = Offset(player.x, player.y + 8f),
-            radius = r * 1.35f
+            listOf(SenjuGold.copy(alpha = 0.26f), SenjuShadow.copy(alpha = 0.24f), Color.Transparent),
+            center = Offset(px, py + 10f),
+            radius = ringR * 1.32f
         ),
-        topLeft = Offset(player.x - r * 1.35f, player.y - r * 0.75f),
-        size = Size(r * 2.7f, r * 1.55f)
+        topLeft = Offset(px - ringR * 1.32f, py - ringR * 0.70f),
+        size = Size(ringR * 2.64f, ringR * 1.48f)
     )
     drawArc(
-        color = FireGold.copy(alpha = 0.90f),
+        color = SenjuInk.copy(alpha = 0.70f),
         startAngle = -90f,
         sweepAngle = 360f * remainRatio,
         useCenter = false,
-        topLeft = Offset(player.x - r, player.y - r * 0.65f + 12f),
-        size = Size(r * 2f, r * 1.3f),
-        style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+        topLeft = Offset(px - ringR, py - ringR * 0.62f + 12f),
+        size = Size(ringR * 2f, ringR * 1.24f),
+        style = Stroke(width = 7.5f, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = SenjuRim.copy(alpha = 0.94f),
+        startAngle = -90f,
+        sweepAngle = 360f * remainRatio,
+        useCenter = false,
+        topLeft = Offset(px - ringR, py - ringR * 0.62f + 12f),
+        size = Size(ringR * 2f, ringR * 1.24f),
+        style = Stroke(width = 4.0f, cap = StrokeCap.Round)
     )
 
-    // Translucent colossal Earth-Statue armor silhouette framing Kael!
-    val sy = player.y - 18f
-    val armorPath = Path().apply {
-        moveTo(player.x - 42f, sy + 42f)
-        lineTo(player.x - 50f, sy - 14f)
-        lineTo(player.x - 24f, sy - 42f)
-        lineTo(player.x, sy - 58f)
-        lineTo(player.x + 24f, sy - 42f)
-        lineTo(player.x + 50f, sy - 14f)
-        lineTo(player.x + 42f, sy + 42f)
+    // 3. Shinsu Senju Thousand-Armed Golden-Ochre Sunburst Fan behind Kael!
+    val armFanAngles = -80f..80f
+    // Outer tallest row (11 carved open-palm arms fanning wide across -80°..+80°)
+    val outerCount = 11
+    for (i in 0 until outerCount) {
+        val frac = i / (outerCount - 1f)
+        val deg = armFanAngles.start + frac * (armFanAngles.endInclusive - armFanAngles.start)
+        val sway = sin(time * 3.2f + i * 0.7f) * 2.2f
+        val rad = Math.toRadians((deg - 90f).toDouble())
+        val startR = 62f
+        val bx = px + cos(rad).toFloat() * startR
+        val by = haloPivotY + sin(rad).toFloat() * startR
+        drawSenjuArm(
+            baseX = bx,
+            baseY = by,
+            angleDeg = deg + sway,
+            length = 72f + pulse * 4f,
+            width = 11.5f,
+            alpha = 0.92f,
+            flipThumb = deg > 0f,
+            variantSeed = i
+        )
+    }
+    // Inner shorter dense row (9 carved open-palm arms staggered between outer row)
+    val innerCount = 9
+    for (i in 0 until innerCount) {
+        val frac = i / (innerCount - 1f)
+        val deg = -72f + frac * 144f
+        val sway = sin(time * 3.8f + i * 0.9f + 1.0f) * 1.6f
+        val rad = Math.toRadians((deg - 90f).toDouble())
+        val startR = 54f
+        val bx = px + cos(rad).toFloat() * startR
+        val by = haloPivotY + sin(rad).toFloat() * startR
+        drawSenjuArm(
+            baseX = bx,
+            baseY = by,
+            angleDeg = deg + sway,
+            length = 48f + pulse * 3f,
+            width = 10.5f,
+            alpha = 0.96f,
+            flipThumb = deg > 0f,
+            variantSeed = i + 4
+        )
+    }
+
+    // 4. Majestic carved golden-ochre sunburst halo arch ring behind the deity bust
+    val archR = 62f
+    drawArc(
+        color = SenjuOchre.copy(alpha = 0.34f),
+        startAngle = 190f,
+        sweepAngle = 160f,
+        useCenter = true,
+        topLeft = Offset(px - archR, haloPivotY - archR),
+        size = Size(archR * 2f, archR * 2f)
+    )
+    // Radial hatch rays inside halo disk
+    for (r in 0..8) {
+        val deg = -78f + r * 19.5f
+        val rad = Math.toRadians((deg - 90f).toDouble())
+        drawLine(
+            color = SenjuInk.copy(alpha = 0.38f),
+            start = Offset(px + cos(rad).toFloat() * 18f, haloPivotY + sin(rad).toFloat() * 18f),
+            end = Offset(px + cos(rad).toFloat() * (archR - 4f), haloPivotY + sin(rad).toFloat() * (archR - 4f)),
+            strokeWidth = 1.4f
+        )
+    }
+    drawArc(
+        color = SenjuInk.copy(alpha = 0.92f),
+        startAngle = 188f,
+        sweepAngle = 164f,
+        useCenter = false,
+        topLeft = Offset(px - archR, haloPivotY - archR),
+        size = Size(archR * 2f, archR * 2f),
+        style = Stroke(width = 12f, cap = StrokeCap.Butt)
+    )
+    drawArc(
+        color = SenjuOchre.copy(alpha = 0.94f),
+        startAngle = 188f,
+        sweepAngle = 164f,
+        useCenter = false,
+        topLeft = Offset(px - archR, haloPivotY - archR),
+        size = Size(archR * 2f, archR * 2f),
+        style = Stroke(width = 7.6f, cap = StrokeCap.Butt)
+    )
+
+    // 5. Monumental serene carved deity bust + topknot crown framing Kael's silhouette
+    val headY = py - 56f
+    // Draped monk-collar shoulders rising behind Kael
+    val shoulders = Path().apply {
+        moveTo(px - 36f, py + 12f)
+        lineTo(px - 32f, py - 24f)
+        lineTo(px - 16f, py - 34f)
+        lineTo(px + 16f, py - 34f)
+        lineTo(px + 32f, py - 24f)
+        lineTo(px + 36f, py + 12f)
         close()
     }
-    drawPath(armorPath, color = RockMid.copy(alpha = 0.26f))
-    drawPath(armorPath, color = FireGold.copy(alpha = 0.72f + pulse * 0.2f), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+    drawPath(shoulders, color = SenjuOchre.copy(alpha = 0.72f))
+    drawPath(shoulders, color = SenjuInk.copy(alpha = 0.88f), style = Stroke(width = 2.4f, join = StrokeJoin.Round))
+    // Diagonal draped collar fold lines
+    drawLine(SenjuInk.copy(alpha = 0.72f), Offset(px - 15f, py - 32f), Offset(px + 8f, py + 4f), strokeWidth = 1.8f)
+    drawLine(SenjuInk.copy(alpha = 0.72f), Offset(px + 14f, py - 32f), Offset(px + 14f, py + 8f), strokeWidth = 1.8f)
 
-    // 4 orbiting protective stone plates
-    for (i in 0 until 4) {
-        val a = time * 2.4f + i * (PI.toFloat() / 2f)
-        val ox = player.x + cos(a) * 58f
-        val oy = player.y - 10f + sin(a) * 32f
-        drawFacetedBoulder(ox, oy, 11f, time * 2f + i, magma = false)
+    // Carved serene Buddha head + elongated ears + topknot bun crown
+    val headPath = Path().apply {
+        moveTo(px - 13f, headY - 12f)
+        lineTo(px + 13f, headY - 12f)
+        lineTo(px + 14f, headY + 4f)
+        lineTo(px + 7f, headY + 18f)
+        lineTo(px - 7f, headY + 18f)
+        lineTo(px - 14f, headY + 4f)
+        close()
     }
+    drawPath(headPath, color = SenjuGold.copy(alpha = 0.90f))
+    drawPath(headPath, color = SenjuInk.copy(alpha = 0.92f), style = Stroke(width = 2.1f, join = StrokeJoin.Round))
+    // Elongated statue ears
+    for (side in -1..1 step 2) {
+        drawOval(
+            color = SenjuOchre.copy(alpha = 0.92f),
+            topLeft = Offset(px + side * 14f - 2.5f, headY - 6f),
+            size = Size(5f, 16f)
+        )
+        drawOval(
+            color = SenjuInk.copy(alpha = 0.92f),
+            topLeft = Offset(px + side * 14f - 2.5f, headY - 6f),
+            size = Size(5f, 16f),
+            style = Stroke(width = 1.4f)
+        )
+    }
+    // Topknot hair bun + carved bead crown circlet
+    drawCircle(color = SenjuOchre.copy(alpha = 0.94f), radius = 8.5f, center = Offset(px, headY - 21f))
+    drawCircle(color = SenjuInk.copy(alpha = 0.94f), radius = 8.5f, center = Offset(px, headY - 21f), style = Stroke(width = 1.8f))
+    for (b in -2..2) {
+        drawCircle(color = SenjuRim, radius = 2.2f, center = Offset(px + b * 5.2f, headY - 12.5f))
+        drawCircle(color = SenjuInk, radius = 2.2f, center = Offset(px + b * 5.2f, headY - 12.5f), style = Stroke(width = 1.0f))
+    }
+    // Serene closed eyes + vertical chin carving
+    drawLine(SenjuInk, Offset(px - 8f, headY), Offset(px - 2f, headY + 2.5f), strokeWidth = 1.6f)
+    drawLine(SenjuInk, Offset(px + 8f, headY), Offset(px + 2f, headY + 2.5f), strokeWidth = 1.6f)
+    drawLine(SenjuInk, Offset(px - 3f, headY + 12f), Offset(px + 3f, headY + 12f), strokeWidth = 1.5f)
 }

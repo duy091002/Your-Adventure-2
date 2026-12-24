@@ -299,10 +299,10 @@ fun GameCanvas(
                     drawMocSummon2D(summon, snapshot.elapsedSec)
                 }
 
-                // 7c. Thổ Falling Meteors (Thiên Thạch)
+                // 7c. Thổ Falling Meteors (Thiên Thạch — Chibaku Tensei)
                 snapshot.meteors.forEach { meteor ->
-                    if (meteor.targetX < left - meteor.radius - 160f || meteor.targetX > left + viewW + meteor.radius + 160f ||
-                        meteor.targetY < top - meteor.radius - 420f || meteor.targetY > top + viewH + meteor.radius + 120f
+                    if (meteor.targetX < left - meteor.radius - 220f || meteor.targetX > left + viewW + meteor.radius + 220f ||
+                        meteor.targetY < top - meteor.radius - 520f || meteor.targetY > top + viewH + meteor.radius + 140f
                     ) return@forEach
                     drawMeteor2D(meteor, snapshot.elapsedSec)
                 }
