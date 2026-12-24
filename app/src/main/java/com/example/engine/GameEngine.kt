@@ -144,6 +144,7 @@ class GameEngine {
     private val campRespawnTimers = mutableMapOf<String, Float>()
     private val triggerCooldowns = mutableMapOf<String, Float>()
     private val activeTriggerIds = mutableSetOf<String>()
+    private val shownIntroTriggerIds = mutableSetOf<String>()
 
     private var currentProgress: PlayerProgress = PlayerProgress()
     private var currentStats: PlayerStats = SkillTreeManager.computeTotalStats(currentProgress)
@@ -283,6 +284,7 @@ class GameEngine {
         campRespawnTimers.clear()
         triggerCooldowns.clear()
         activeTriggerIds.clear()
+        shownIntroTriggerIds.addAll(progress.defeatedTriggers)
 
         skillSystem.resetCooldowns()
         skillSystem.syncFromProgress(progress, currentStats)
@@ -309,6 +311,7 @@ class GameEngine {
     fun syncProgress(progress: PlayerProgress) {
         val prevLevel = currentProgress.level
         currentProgress = progress
+        shownIntroTriggerIds.addAll(progress.defeatedTriggers)
         currentStats = SkillTreeManager.computeTotalStats(progress)
         skillSystem.syncFromProgress(progress, currentStats)
         val hpRatio = if (player.maxHp > 0f) (player.hp / player.maxHp).coerceIn(0f, 1f) else 1f
@@ -474,28 +477,33 @@ class GameEngine {
                 attackCooldown = 1.0f, phase = 1
             )
         )
-        burstParticles(def.x, def.y, if (isBoss) 38 else 22, def.primaryColor, 290f)
-        spawnImpactRing(def.x, def.y, if (isBoss) 225f else 140f, def.primaryColor, if (isBoss) 0.58f else 0.40f, true, isBoss)
-        spawnGroundCrack(def.x, def.y, if (isBoss) 180f else 115f, def.primaryColor, if (isBoss) 3.4f else 2.2f)
-        spawnLightning(def.x - 40f, def.y - 440f, def.x, def.y, def.primaryColor, 0.34f, if (isBoss) 6.5f else 4.8f)
-        if (isBoss) {
-            spawnLightning(def.x + 56f, def.y - 420f, def.x + 14f, def.y + 8f, IceWhite, 0.30f, 5.0f)
-            spawnFlashLine(def.x, def.y, -0.52f, 360f, def.primaryColor, 0.26f)
-            spawnFlashLine(def.x, def.y, 0.52f, 340f, IceWhite, 0.24f)
-            triggerImpactFrame(0.065f)
-            triggerScreenFlash(def.primaryColor, 0.50f)
-            triggerSpeedlines(0.82f)
-            triggerCutIn(def.name.uppercase(), def.title.uppercase(), def.primaryColor, 0.92f)
+        val showIntro = shownIntroTriggerIds.add(def.id)
+        if (showIntro) {
+            burstParticles(def.x, def.y, if (isBoss) 38 else 22, def.primaryColor, 290f)
+            spawnImpactRing(def.x, def.y, if (isBoss) 225f else 140f, def.primaryColor, if (isBoss) 0.58f else 0.40f, true, isBoss)
+            spawnGroundCrack(def.x, def.y, if (isBoss) 180f else 115f, def.primaryColor, if (isBoss) 3.4f else 2.2f)
+            spawnLightning(def.x - 40f, def.y - 440f, def.x, def.y, def.primaryColor, 0.34f, if (isBoss) 6.5f else 4.8f)
+            if (isBoss) {
+                spawnLightning(def.x + 56f, def.y - 420f, def.x + 14f, def.y + 8f, IceWhite, 0.30f, 5.0f)
+                spawnFlashLine(def.x, def.y, -0.52f, 360f, def.primaryColor, 0.26f)
+                spawnFlashLine(def.x, def.y, 0.52f, 340f, IceWhite, 0.24f)
+                triggerImpactFrame(0.065f)
+                triggerScreenFlash(def.primaryColor, 0.50f)
+                triggerSpeedlines(0.82f)
+                triggerCutIn(def.name.uppercase(), def.title.uppercase(), def.primaryColor, 0.92f)
+            } else {
+                triggerScreenFlash(def.primaryColor, 0.28f)
+                triggerSpeedlines(0.50f)
+            }
+            shakeIntensity = maxOf(shakeIntensity, if (isBoss) 12f else 7f)
+            showBanner(
+                if (isBoss) "ĐẠI BOSS XUẤT HIỆN: ${def.name.uppercase()}!"
+                else "PHỤC KÍCH TINH ANH: ${def.name.uppercase()}!",
+                3.0f
+            )
         } else {
-            triggerScreenFlash(def.primaryColor, 0.28f)
-            triggerSpeedlines(0.50f)
+            burstParticles(def.x, def.y, if (isBoss) 16 else 10, def.primaryColor, 180f)
         }
-        shakeIntensity = maxOf(shakeIntensity, if (isBoss) 12f else 7f)
-        showBanner(
-            if (isBoss) "ĐẠI BOSS XUẤT HIỆN: ${def.name.uppercase()}!"
-            else "PHỤC KÍCH TINH ANH: ${def.name.uppercase()}!",
-            3.0f
-        )
     }
 
     private fun spawnImpactRing(
@@ -1155,7 +1163,7 @@ class GameEngine {
         )
 
         // GIÓ + HỎA reaction: ignite any Tornado touching the flame cone into a GIANT FIRE TORNADO!
-        for (t in activeTornadoes) {
+        for (t in activeTornadoes.toList()) {
             if (isPointInCone(t.x, t.y, t.radius * 0.85f, player.x, player.y, angle, range + 45f, halfAngle + 0.16f)) {
                 igniteTornado(t)
             }
@@ -3595,13 +3603,13 @@ class GameEngine {
     }
 
     private fun updateTornadoes(dt: Float) {
-        val iter = activeTornadoes.iterator()
-        while (iter.hasNext()) {
-            val t = iter.next()
+        val expiredIds = mutableSetOf<Int>()
+        for (t in activeTornadoes.toList()) {
+            t.age += dt
             t.life -= dt
             if (t.life <= 0f) {
                 burstParticles(t.x, t.y, 14, t.absorbedElement?.color ?: Color(0xFF4EFFD6), 190f)
-                iter.remove()
+                expiredIds.add(t.id)
                 continue
             }
 
@@ -3734,6 +3742,9 @@ class GameEngine {
                 }
                 burstParticles(t.x + (Random.nextFloat() - 0.5f) * (60f * t.visualScale), t.y + 8f + (Random.nextFloat() - 0.5f) * 18f, if (t.isFireSwirl) 3 else 2, dustCol, if (t.isFireSwirl) 145f else 90f)
             }
+        }
+        if (expiredIds.isNotEmpty()) {
+            activeTornadoes.removeAll { it.id in expiredIds }
         }
     }
 

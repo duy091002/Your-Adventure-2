@@ -999,6 +999,7 @@ internal fun DrawScope.drawSlowWaterRippleOnEnemy(e: EnemyEntity, time: Float) {
 // ── 5. Shared Hand-Crafted 2D Drawing Primitives ─────────────────────────────
 
 private fun DrawScope.drawUprightCelFlame(cx: Float, baseY: Float, width: Float, height: Float, time: Float, alpha: Float = 1f) {
+    if (alpha <= 0.01f || width <= 0.5f || height <= 0.5f) return
     val sway = sin(time * 16f) * (width * 0.30f)
     val sway2 = cos(time * 13f + 0.9f) * (width * 0.22f)
 
@@ -1007,7 +1008,7 @@ private fun DrawScope.drawUprightCelFlame(cx: Float, baseY: Float, width: Float,
         brush = Brush.radialGradient(
             listOf(Color(0xFFFF4D00).copy(alpha = 0.44f * alpha), Color(0xFFFF2200).copy(alpha = 0.14f * alpha), Color.Transparent),
             center = Offset(cx, baseY - height * 0.36f),
-            radius = maxOf(width * 1.25f, height * 0.72f)
+            radius = maxOf(width * 1.25f, height * 0.72f).coerceAtLeast(1f)
         ),
         topLeft = Offset(cx - width * 1.1f, baseY - height * 1.05f),
         size = Size(width * 2.2f, height * 1.25f)
@@ -1053,12 +1054,13 @@ private fun DrawScope.drawUprightCelFlame(cx: Float, baseY: Float, width: Float,
 }
 
 private fun DrawScope.drawFireGrassPatch2D(cx: Float, cy: Float, r: Float, time: Float, fade: Float, dense: Boolean) {
+    if (fade <= 0.01f || r <= 0.5f) return
     // Warm orange illumination pool across the ground under burning grass
     drawCircle(
         brush = Brush.radialGradient(
             listOf(Color(0xFFFFB300).copy(alpha = 0.36f * fade), Color(0xFFFF3D00).copy(alpha = 0.24f * fade), Color.Transparent),
             center = Offset(cx, cy),
-            radius = r * 1.25f
+            radius = (r * 1.25f).coerceAtLeast(1f)
         ),
         radius = r * 1.25f,
         center = Offset(cx, cy)
@@ -1725,10 +1727,10 @@ private fun inferElementsFromName(name: String): Set<ElementType> = buildSet {
 // ── 6. Traveling Suction Tornado (Phong Long Quyển) ──────────────────────────
 
 internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
-    val age = t.maxLife - t.life
-    val spawnScale = (age / 0.22f).coerceIn(0f, 1f)
+    val spawnScale = (t.age / 0.22f).coerceIn(0f, 1f)
     val endFade = (t.life / 0.35f).coerceIn(0f, 1f)
     val fade = minOf(spawnScale, endFade)
+    if (fade <= 0.01f) return
     val cx = t.x
     val cy = t.y
     val sz = t.visualScale
@@ -1764,7 +1766,7 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
     }
 
     // 1. Ground suction pull-radius indicator & inward curved wind/fire streamlines
-    val pullR = t.pullRadius * (0.85f + 0.15f * spawnScale)
+    val pullR = (t.pullRadius * (0.85f + 0.15f * spawnScale)).coerceAtLeast(1f)
     drawCircle(
         brush = Brush.radialGradient(
             listOf(coreAqua.copy(alpha = (if (isFire) 0.36f else 0.26f) * fade), coreAqua.copy(alpha = 0.08f * fade), Color.Transparent),
@@ -1798,12 +1800,12 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
     }
 
     // 2. Towering ambient glow rising behind the funnel
-    val funnelH = 268f * sz * (0.55f + 0.45f * spawnScale)
+    val funnelH = (268f * sz * (0.55f + 0.45f * spawnScale)).coerceAtLeast(2f)
     drawOval(
         brush = Brush.radialGradient(
             listOf(coreAqua.copy(alpha = (if (isFire) 0.46f else 0.34f) * fade), deepCyan.copy(alpha = 0.20f * fade), Color.Transparent),
             center = Offset(cx + baseTiltX * 0.45f, cy - funnelH * 0.44f),
-            radius = funnelH * 0.68f
+            radius = (funnelH * 0.68f).coerceAtLeast(1f)
         ),
         topLeft = Offset(cx + baseTiltX * 0.45f - 118f * sz, cy - funnelH * 0.98f),
         size = Size(236f * sz, funnelH * 1.08f)

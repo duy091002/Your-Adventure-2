@@ -281,7 +281,8 @@ data class TornadoEntity(
     var absorbedElement: ElementType? = null,
     var isFireSwirl: Boolean = false,
     var isLightningSwirl: Boolean = false,
-    var visualScale: Float = 1.0f
+    var visualScale: Float = 1.0f,
+    var age: Float = 0f
 )
 
 data class TsunamiWaveEntity(
