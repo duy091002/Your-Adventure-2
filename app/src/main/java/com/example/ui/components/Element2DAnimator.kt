@@ -842,10 +842,29 @@ internal fun DrawScope.drawElementBurst2D(b: ElementSpellBurst, time: Float) {
                 drawLine(SenjuInk.copy(alpha = 0.8f * fade), Offset(sx - w * 0.45f, sy - h * 0.2f), Offset(sx + w * 0.42f, sy - h * 0.44f), strokeWidth = 1.6f)
                 drawPath(spike, color = SenjuInk.copy(alpha = 0.92f * fade), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
             }
-            // Colossal golden-ochre Senju fist crashing down from above!
+            // Colossal golden-ochre Senju statue arm & fist crashing down from above!
             val fistDrop = (1f - progress * progress).coerceIn(0f, 1f)
-            val fistY = b.y - 18f - fistDrop * 120f
-            drawSenjuPalmStrike(b.x, fistY, 90f, size = 54f * (0.85f + fade * 0.25f), alpha = fade)
+            val fistY = b.y - 24f - fistDrop * 240f
+            val armTopY = fistY - 220f
+            drawLine(
+                color = SenjuInk.copy(alpha = fade * 0.9f),
+                start = Offset(b.x, armTopY),
+                end = Offset(b.x, fistY - 12f),
+                strokeWidth = 58f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(SenjuShadow.copy(alpha = fade), SenjuGold.copy(alpha = fade), SenjuRim.copy(alpha = fade)),
+                    startX = b.x - 26f,
+                    endX = b.x + 26f
+                ),
+                start = Offset(b.x, armTopY),
+                end = Offset(b.x, fistY - 12f),
+                strokeWidth = 48f,
+                cap = StrokeCap.Round
+            )
+            drawSenjuPalmStrike(b.x, fistY, 90f, size = 108f * (0.86f + fade * 0.18f), alpha = fade)
         }
         ElementBurstKind.WIND_VORTEX_BLAST -> {
             val ringR = r * (0.28f + progress * 0.85f)
@@ -3492,7 +3511,7 @@ internal fun DrawScope.drawHoaThanAura2D(player: PlayerState, time: Float) {
 
 internal fun DrawScope.drawMocGreatTree2D(tree: MocGreatTreeEntity, enemies: List<EnemyEntity>, time: Float) {
     val age = tree.maxLife - tree.life
-    val grow = (age / 0.38f).coerceIn(0f, 1f)
+    val grow = (age / 0.22f).coerceIn(0f, 1f)
     val fade = (tree.life / 0.55f).coerceIn(0f, 1f)
     val cx = tree.x
     val cy = tree.y
@@ -3680,4 +3699,53 @@ internal fun DrawScope.drawLoiDanLinks2D(enemies: List<EnemyEntity>, time: Float
         }
     }
 }
+
+internal fun DrawScope.drawThoChargeVfx2D(player: PlayerState, time: Float) {
+    val px = player.x
+    val py = player.y + 4f
+    val ratio = player.thoChargeRatio.coerceIn(0f, 1f)
+    val r = 56f + ratio * 42f
+    // Rising golden spiritual pillar announcing Hóa Thần transformation
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, SenjuRim.copy(alpha = 0.24f + ratio * 0.22f), SenjuGold.copy(alpha = 0.36f + ratio * 0.28f), Color.Transparent),
+            startY = py - 190f - ratio * 80f,
+            endY = py + 32f
+        ),
+        topLeft = Offset(px - r * 0.58f, py - 190f - ratio * 80f),
+        size = Size(r * 1.16f, 222f + ratio * 80f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(SenjuRim.copy(alpha = 0.42f + ratio * 0.28f), SenjuGold.copy(alpha = 0.28f + ratio * 0.18f), Color.Transparent),
+            center = Offset(px, py), radius = r * 1.55f
+        ),
+        radius = r * 1.55f, center = Offset(px, py)
+    )
+    drawArc(
+        color = SenjuInk.copy(alpha = 0.78f),
+        startAngle = -90f,
+        sweepAngle = 360f * ratio,
+        useCenter = false,
+        topLeft = Offset(px - r, py - r * 0.62f),
+        size = Size(r * 2f, r * 1.24f),
+        style = Stroke(width = 10f, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = SenjuRim.copy(alpha = 0.98f),
+        startAngle = -90f,
+        sweepAngle = 360f * ratio,
+        useCenter = false,
+        topLeft = Offset(px - r, py - r * 0.62f),
+        size = Size(r * 2f, r * 1.24f),
+        style = Stroke(width = 5.4f, cap = StrokeCap.Round)
+    )
+    for (i in 0 until 6) {
+        val a = time * 6.0f + i * (PI / 3f).toFloat()
+        val ox = px + cos(a) * r * 0.95f
+        val oy = py + sin(a) * r * 0.54f - ratio * 34f
+        drawChibakuDebrisChunk(ox, oy, 9f + ratio * 5.5f, time * 5f + i, 0.92f)
+    }
+}
+
 

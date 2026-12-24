@@ -77,7 +77,9 @@ data class PlayerState(
     val isLoiCharging: Boolean = false,
     val loiChargeSec: Float = 0f,
     val loiChargeRatio: Float = 0f,
-    // Hệ Thổ: Hóa Thần & Đánh Thường Cường Hóa
+    // Hệ Thổ: Tụ Thần, Hóa Thần & Đánh Thường Cường Hóa
+    val isThoCharging: Boolean = false,
+    val thoChargeRatio: Float = 0f,
     val isHoaThan: Boolean = false,
     val hoaThanTimer: Float = 0f,
     val hoaThanMaxTimer: Float = 8f,

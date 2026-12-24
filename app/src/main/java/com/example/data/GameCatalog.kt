@@ -353,7 +353,7 @@ object GameCatalog {
             name = "Thạch Đế Ấn",
             branch = SkillBranch.ELEMENTAL,
             type = SkillType.ACTIVE,
-            description = "Ấn: Thiên Thạch (3 + cấp/3 tối đa 9 viên, 10 mana, CD 4s; AOE 2m, 80% ATK, chậm 50% 2s). Giữ đủ lâu: Hóa Thần 8s (+30% Giáp, +20% HP tối đa). Trong 8s nút Thổ đổi thành Đấm Thần (hồi chiêu bằng đánh thường, AOE tượng thần cực lớn & hất tung 1s).",
+            description = "Ấn: Thiên Thạch (3 + cấp/3 tối đa 9 viên, 10 mana, CD 4s; AOE 2m, 80% ATK, chậm 50% 2s). Giữ đủ lâu (20 mana): Hóa Thần 8s (+30% Giáp, +20% HP tối đa). Trong 8s nút Thổ đổi thành Đấm Thần (hồi chiêu bằng đánh thường, AOE tượng thần cực lớn & hất tung 1s).",
             maxLevel = 5, tier = 2, column = 1,
             energyCost = 10f, cooldownSec = 4.0f,
             basePower = 0.80f, powerPerLevel = 0.12f,
@@ -426,7 +426,7 @@ object GameCatalog {
             maxLevel = 5, tier = 2, column = -1,
             energyCost = 20f, cooldownSec = 5.0f,
             basePower = 1.65f, powerPerLevel = 0.28f,
-            shortLabel = "LÔI"
+            shortLabel = "LÔI\nBỘ"
         ),
         SkillNodeData(
             id = "tech_blade_storm",

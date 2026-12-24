@@ -327,6 +327,7 @@ fun GameCanvas(
                 for (e in visibleEnemies) {
                     if (!playerDrawn && snapshot.player.y < e.y) {
                         if (snapshot.player.isHoaThan) drawHoaThanAura2D(snapshot.player, snapshot.elapsedSec)
+                        if (snapshot.player.isThoCharging) drawThoChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                         if (snapshot.player.isMocChanneling) drawMocChannelVfx2D(snapshot.player, snapshot.elapsedSec)
                         if (snapshot.player.isLoiCharging) drawLoiChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                         drawPlayerSprite(snapshot)
@@ -343,6 +344,7 @@ fun GameCanvas(
                 }
                 if (!playerDrawn) {
                     if (snapshot.player.isHoaThan) drawHoaThanAura2D(snapshot.player, snapshot.elapsedSec)
+                    if (snapshot.player.isThoCharging) drawThoChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                     if (snapshot.player.isMocChanneling) drawMocChannelVfx2D(snapshot.player, snapshot.elapsedSec)
                     if (snapshot.player.isLoiCharging) drawLoiChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                     drawPlayerSprite(snapshot)

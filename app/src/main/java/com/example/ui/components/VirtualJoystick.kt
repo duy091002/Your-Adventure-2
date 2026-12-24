@@ -273,23 +273,25 @@ fun ActionSkillButton(
             }
         }
 
-        if (onCooldown && !isChanneling) {
+        if (onCooldown) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawArc(
-                    color = accentColor.copy(alpha = 0.85f),
+                    color = (if (isChanneling) Color(0xFFFFE066) else accentColor).copy(alpha = 0.88f),
                     startAngle = -90f,
                     sweepAngle = 360f * (1f - progress),
                     useCenter = false,
                     style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
-            Text(
-                text = String.format("%.1f", cooldownRemaining),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                fontSize = 13.sp
-            )
+            if (!isChanneling) {
+                Text(
+                    text = String.format("%.1f", cooldownRemaining),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+            }
         }
     }
 }

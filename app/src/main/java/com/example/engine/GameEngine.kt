@@ -344,6 +344,7 @@ class GameEngine {
             isMocChanneling = false, mocHoldSec = 0f, mocHoldRatio = 0f, mocSummonSmallCount = 0, mocSummonGiantCount = 0,
             isWindVortexChanneling = false, windVortexHoldSec = 0f, windVortexRatio = 0f, windVortexRadius = SkillSystem.KIM_VORTEX_MIN_RADIUS_PX,
             isLoiCharging = false, loiChargeSec = 0f, loiChargeRatio = 0f,
+            isThoCharging = false, thoChargeRatio = 0f,
             isHoaThan = false, hoaThanTimer = 0f, hoaThanAttackCd = 0f, hoaThanArmorBonus = 0f
         )
         chargeTierReached = 0
@@ -1881,18 +1882,22 @@ class GameEngine {
 
     private fun updateMocSkill(dt: Float) {
         val slot = mocHoldSlot ?: return
+        if (currentProgress.equippedSkills[slot] != "elem_moc" || phase == GamePhase.DEFEAT) {
+            stopMocSkill()
+            return
+        }
         mocHoldSec += dt
         val aim = resolveAimDirection()
         val aimAngle = atan2(aim.y, aim.x)
 
-        if (!mocChargeStarted && mocHoldSec >= 0.22f) {
+        if (!mocChargeStarted && mocHoldSec >= 0.15f) {
             mocChargeStarted = true
-            spawnImpactRing(player.x, player.y, 76f, ElementType.MOC.color, 0.24f, withSpikes = false)
-            burstParticles(player.x, player.y, 8, ElementType.MOC.color, 130f)
+            spawnImpactRing(player.x, player.y, 92f, ElementType.MOC.color, 0.26f, withSpikes = false)
+            burstParticles(player.x, player.y, 12, ElementType.MOC.color, 165f)
         }
 
         if (mocChargeStarted) {
-            val ratio = ((mocHoldSec - 0.22f) / 0.68f).coerceIn(0f, 1f)
+            val ratio = (0.10f + ((mocHoldSec - 0.15f) / 0.55f) * 0.90f).coerceIn(0.10f, 1f)
             player = player.copy(
                 facingX = aim.x,
                 facingY = aim.y,
@@ -1901,9 +1906,9 @@ class GameEngine {
                 mocHoldRatio = ratio,
                 mocAimAngle = aimAngle
             )
-            if (Random.nextFloat() < dt * 16f) {
+            if (Random.nextFloat() < dt * 20f) {
                 val a = Random.nextFloat() * (Math.PI * 2f).toFloat()
-                burstParticles(player.x + cos(a) * 34f, player.y + sin(a) * 28f, 1, ElementType.MOC.color, 72f)
+                burstParticles(player.x + cos(a) * 38f, player.y + sin(a) * 30f, 1, ElementType.MOC.color, 84f)
             }
         } else {
             player = player.copy(
@@ -1912,6 +1917,10 @@ class GameEngine {
                 mocHoldSec = mocHoldSec,
                 mocAimAngle = aimAngle
             )
+            if (Random.nextFloat() < dt * 12f) {
+                val a = Random.nextFloat() * (Math.PI * 2f).toFloat()
+                burstParticles(player.x + cos(a) * 28f, player.y + sin(a) * 22f, 1, ElementType.MOC.color, 65f)
+            }
         }
 
         if (mocReleaseRequested) {
@@ -1949,16 +1958,17 @@ class GameEngine {
     private fun releaseMocRoot(slot: Int) {
         if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
         if (player.energy < SkillSystem.MOC_HOLD_COST) {
-            spawnDamageNumber(player.x, player.y - 42f, "CẦN 15 NĂNG LƯỢNG!", CrimsonHp, false)
+            spawnDamageNumber(player.x, player.y - 42f, "CẦN 15 NL • HÌNH NHÂN!", ElementType.MOC.color, false)
+            castMocSummon(slot)
             return
         }
         val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)
         val rootSec = SkillSystem.mocRootDurationForLevel(mocSkillLevel)
         skillSystem.setCooldown(slot, SkillSystem.MOC_HOLD_COOLDOWN * cdrMult)
 
-        // Triệu hồi Cổ Thụ Khổng Lồ gần kẻ địch nhất trong 8m (hoặc phía trước hướng ngắm)
+        // Triệu hồi Cổ Thụ Khổng Lồ ngay gần kẻ địch trong màn hình (320px) hoặc phía trước mặt Kael
         val nearestInRange = activeEnemies
-            .filter { it.hp > 0f && hypot(it.x - player.x, it.y - player.y) <= SkillSystem.MOC_ROOT_RANGE_PX }
+            .filter { it.hp > 0f && hypot(it.x - player.x, it.y - player.y) <= 320f }
             .minByOrNull { hypot(it.x - player.x, it.y - player.y) }
         val aim = if (nearestInRange != null) {
             Vec2(nearestInRange.x - player.x, nearestInRange.y - player.y).normalized()
@@ -2281,6 +2291,9 @@ class GameEngine {
         thoHoldSlot = null
         thoReleaseRequested = false
         thoHoldSec = 0f
+        if (player.isThoCharging || player.thoChargeRatio != 0f) {
+            player = player.copy(isThoCharging = false, thoChargeRatio = 0f)
+        }
     }
 
     private fun updateThoSkill(dt: Float) {
@@ -2288,9 +2301,28 @@ class GameEngine {
 
         val slot = thoHoldSlot
         if (slot != null) {
+            if (currentProgress.equippedSkills[slot] != "elem_tho" || phase == GamePhase.DEFEAT) {
+                stopThoSkill()
+                return
+            }
             thoHoldSec += dt
+            if (!hoaThanActive) {
+                val ratio = (0.10f + (thoHoldSec / SkillSystem.THO_HOLD_THRESHOLD_SEC) * 0.90f).coerceIn(0.10f, 1f)
+                player = player.copy(isThoCharging = true, thoChargeRatio = ratio)
+                if (Random.nextFloat() < dt * 24f) {
+                    val a = Random.nextFloat() * (Math.PI * 2f).toFloat()
+                    burstParticles(player.x + cos(a) * 54f, player.y + sin(a) * 32f, 2, EmberGold, 90f)
+                }
+            }
             if (!hoaThanActive && thoHoldSec >= SkillSystem.THO_HOLD_THRESHOLD_SEC) {
-                enterHoaThan(slot)
+                if (player.energy >= SkillSystem.THO_HOLD_COST) {
+                    enterHoaThan(slot)
+                } else {
+                    spawnDamageNumber(player.x, player.y - 46f, "CẦN 20 NL • THIÊN THẠCH!", EmberGold, false)
+                    stopThoSkill()
+                    castThoMeteors(slot)
+                    return
+                }
             }
             if (thoReleaseRequested) {
                 if (hoaThanActive) {
@@ -2412,6 +2444,8 @@ class GameEngine {
             energy = (player.energy - SkillSystem.THO_HOLD_COST).coerceAtLeast(0f),
             maxHp = player.maxHp + hpAdd,
             hp = (player.hp + hpAdd).coerceAtMost(player.maxHp + hpAdd),
+            isThoCharging = false,
+            thoChargeRatio = 0f,
             isHoaThan = true,
             hoaThanTimer = hoaThanTimer,
             hoaThanMaxTimer = hoaThanMaxTimer,
@@ -2851,7 +2885,8 @@ class GameEngine {
     private fun releaseLoiChainBlink(slot: Int, chargeRatio: Float) {
         if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
         if (player.energy < SkillSystem.LOI_HOLD_COST) {
-            spawnDamageNumber(player.x, player.y - 42f, "CẦN 22 NĂNG LƯỢNG!", CrimsonHp, false)
+            spawnDamageNumber(player.x, player.y - 42f, "CẦN 22 NL • TIA CHỚP!", StormCyan, false)
+            castLoiTapDash(slot)
             return
         }
         val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)

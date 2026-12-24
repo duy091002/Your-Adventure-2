@@ -202,16 +202,23 @@ fun BattleScreen(
                     val isHoldSkill = skillId == "elem_hoa" || skillId == "elem_kim" || skillId == "elem_kim_sphere" ||
                         skillId == "elem_thuy" || skillId == "elem_moc" || skillId == "elem_tho" || skillId == "elem_loi"
                     val isThoGodForm = skillId == "elem_tho" && snapshot.player.isHoaThan
+                    val isThoCharging = skillId == "elem_tho" && snapshot.player.isThoCharging
                     val isChan = (skillId == "elem_hoa" && snapshot.player.isBreathingFire) ||
                         (skillId == "elem_kim" && snapshot.player.isWindVortexChanneling) ||
                         (skillId == "elem_kim_sphere" && snapshot.player.isChargingWindSphere) ||
                         (skillId == "elem_thuy" && snapshot.player.isWaterCharging) ||
                         (skillId == "elem_moc" && snapshot.player.isMocChanneling) ||
-                        isThoGodForm ||
+                        isThoGodForm || isThoCharging ||
                         (skillId == "elem_loi" && snapshot.player.isLoiCharging)
+                    val cdRem = if (isThoGodForm) snapshot.player.hoaThanAttackCd else (snapshot.skillCooldowns[slot] ?: 0f)
+                    val cdMax = if (isThoGodForm) com.example.engine.SkillSystem.THO_EMPOWERED_COOLDOWN_SEC else (snapshot.skillMaxCooldowns[slot] ?: 4f)
                     val chanLabel = when (skillId) {
                         "elem_moc" -> "TỤ RỄ"
-                        "elem_tho" -> "ĐẤM THẦN"
+                        "elem_tho" -> when {
+                            isThoCharging -> "TỤ THẦN"
+                            cdRem > 0.05f -> String.format("%.1fs", cdRem)
+                            else -> "ĐẤM THẦN"
+                        }
                         "elem_kim" -> "VÒM GIÓ"
                         "elem_kim_sphere" -> "TỤ KHÍ"
                         "elem_thuy" -> "TỤ THỦY"
@@ -222,13 +229,13 @@ fun BattleScreen(
                         "elem_moc" -> if (snapshot.player.isMocChanneling) snapshot.player.mocHoldRatio else null
                         "elem_kim" -> if (snapshot.player.isWindVortexChanneling) snapshot.player.windVortexRatio else null
                         "elem_loi" -> if (snapshot.player.isLoiCharging) snapshot.player.loiChargeRatio else null
-                        "elem_tho" -> if (snapshot.player.isHoaThan) {
-                            (snapshot.player.hoaThanTimer / snapshot.player.hoaThanMaxTimer.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        } else null
+                        "elem_tho" -> when {
+                            isThoCharging -> snapshot.player.thoChargeRatio
+                            snapshot.player.isHoaThan -> (snapshot.player.hoaThanTimer / snapshot.player.hoaThanMaxTimer.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                            else -> null
+                        }
                         else -> null
                     }
-                    val cdRem = if (isThoGodForm) snapshot.player.hoaThanAttackCd else (snapshot.skillCooldowns[slot] ?: 0f)
-                    val cdMax = if (isThoGodForm) com.example.engine.SkillSystem.THO_EMPOWERED_COOLDOWN_SEC else (snapshot.skillMaxCooldowns[slot] ?: 4f)
 
                     IndependentSkillSlotButton(
                         slot = slot,
