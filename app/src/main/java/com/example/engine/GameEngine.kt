@@ -1315,8 +1315,12 @@ class GameEngine {
         return kotlin.math.abs(diff) <= halfAngle + angPad
     }
 
+    private fun isTornadoEvolved(t: TornadoEntity): Boolean =
+        t.isFireSwirl || t.isWaterSwirl || t.isLightningSwirl || t.isMeteorSwirl
+
     private fun igniteTornado(t: TornadoEntity) {
         if (!t.isFireSwirl) {
+            if (isTornadoEvolved(t)) return
             t.isFireSwirl = true
             t.absorbedElement = ElementType.HOA
             t.radius *= 1.46f
@@ -1332,6 +1336,73 @@ class GameEngine {
         } else {
             // Fanning an already ignited Fire Tornado keeps it blazing longer!
             t.life = (t.life + 0.04f).coerceAtMost(t.maxLife + 2.4f)
+        }
+    }
+
+    private fun waterizeTornado(t: TornadoEntity) {
+        if (!t.isWaterSwirl) {
+            if (isTornadoEvolved(t)) return
+            t.isWaterSwirl = true
+            t.absorbedElement = ElementType.THUY
+            t.radius *= 1.38f
+            t.pullRadius *= 1.34f
+            t.tickDamage *= 1.55f
+            t.life = (t.life + 1.8f).coerceAtMost(t.maxLife + 2.4f)
+            t.extraEffectTimer = 0.25f
+            spawnSpellBurst(ElementBurstKind.WATER_WAVE, t.x, t.y, 0f, t.radius * 1.35f, Color(0xFF00B8FF), IceWhite, 0.56f)
+            spawnImpactRing(t.x, t.y, t.radius * 1.85f, Color(0xFF38BDF8), 0.44f, withSpikes = false)
+            burstParticles(t.x, t.y - 20f, 28, Color(0xFF7CEEFF), 250f)
+            burstParticles(t.x, t.y, 18, Color(0xFF0284C7), 210f)
+            spawnDamageNumber(t.x, t.y - 125f, "★ LỐC NƯỚC!", Color(0xFF7CEEFF), true)
+            shakeIntensity = maxOf(shakeIntensity, 7.8f)
+        } else {
+            t.life = (t.life + 0.04f).coerceAtMost(t.maxLife + 2.4f)
+        }
+    }
+
+    private fun electrifyTornado(t: TornadoEntity) {
+        if (!t.isLightningSwirl) {
+            if (isTornadoEvolved(t)) return
+            t.isLightningSwirl = true
+            t.absorbedElement = ElementType.LOI
+            t.radius *= 1.34f
+            t.pullRadius *= 1.32f
+            t.tickDamage *= 1.65f
+            t.life = (t.life + 1.8f).coerceAtMost(t.maxLife + 2.4f)
+            t.extraEffectTimer = 0.22f
+            spawnImpactRing(t.x, t.y, t.radius * 1.85f, ElementType.LOI.color, 0.42f, withSpikes = true)
+            spawnLightning(t.x - 36f, t.y - 360f, t.x, t.y, ElementType.LOI.color, 0.30f, 6.0f)
+            spawnLightning(t.x + 42f, t.y - 320f, t.x + 10f, t.y - 16f, StormCyan, 0.26f, 4.2f)
+            burstParticles(t.x, t.y - 24f, 26, ElementType.LOI.color, 270f)
+            burstParticles(t.x, t.y, 16, Color(0xFF67E8F9), 230f)
+            spawnDamageNumber(t.x, t.y - 125f, "★ LỐC LÔI!", ElementType.LOI.color, true)
+            shakeIntensity = maxOf(shakeIntensity, 9.0f)
+        } else {
+            t.life = (t.life + 0.04f).coerceAtMost(t.maxLife + 2.4f)
+        }
+    }
+
+    private fun meteorizeTornado(t: TornadoEntity) {
+        if (!t.isMeteorSwirl) {
+            if (isTornadoEvolved(t)) return
+            t.isMeteorSwirl = true
+            t.absorbedElement = ElementType.THO
+            t.radius *= 1.48f
+            t.pullRadius *= 1.40f
+            t.tickDamage *= 1.90f
+            t.life = (t.life + 2.0f).coerceAtMost(t.maxLife + 2.6f)
+            t.extraEffectTimer = 0.45f
+            spawnSpellBurst(ElementBurstKind.METEOR_IMPACT, t.x, t.y, 0f, t.radius * 1.32f, ElementType.THO.color, EmberOrange, 0.62f)
+            spawnImpactRing(t.x, t.y, t.radius * 1.95f, EmberOrange, 0.46f, withSpikes = true)
+            spawnGroundCrack(t.x, t.y, t.radius * 1.42f, EmberGold, 3.0f)
+            burstParticles(t.x, t.y - 24f, 30, EmberOrange, 280f)
+            burstParticles(t.x, t.y, 20, ElementType.THO.color, 230f)
+            spawnDamageNumber(t.x, t.y - 130f, "★ LỐC THIÊN THẠCH!", EmberOrange, true)
+            triggerHitstop(0.032f)
+            shakeIntensity = maxOf(shakeIntensity, 11.0f)
+            GameSfx.play(GameSfx.SfxId.THO_METEOR_HIT)
+        } else {
+            t.life = (t.life + 0.12f).coerceAtMost(t.maxLife + 2.6f)
         }
     }
 
@@ -1830,6 +1901,19 @@ class GameEngine {
                 }
             }
 
+            // Tsunami wave sweeping into a tornado evolves it into LỐC NƯỚC!
+            for (t in activeTornadoes.toList()) {
+                if (!isTornadoEvolved(t)) {
+                    val relX = t.x - w.x
+                    val relY = t.y - w.y
+                    val along = relX * w.dirX + relY * w.dirY
+                    val across = relX * perpX + relY * perpY
+                    if (kotlin.math.abs(along) <= halfD + t.radius * 0.85f && kotlin.math.abs(across) <= halfW + t.radius * 0.85f) {
+                        waterizeTornado(t)
+                    }
+                }
+            }
+
             // Spray rushing foam bubbles along the giant wave front
             w.splashTimer -= dt
             if (w.splashTimer <= 0f) {
@@ -1873,7 +1957,7 @@ class GameEngine {
             // Interaction with existing Phong skills in game -> transforms into MƯA BĂNG (Freezing Ice Rain!)
             if (!rz.isFrozenRain) {
                 val windTornadoTouch = activeTornadoes.any { t ->
-                    !t.isFireSwirl && hypot(t.x - rz.x, t.y - rz.y) <= rz.radius + t.radius * 0.85f
+                    !t.isFireSwirl && !t.isMeteorSwirl && hypot(t.x - rz.x, t.y - rz.y) <= rz.radius + t.radius * 0.85f
                 }
                 val windSphereTouch = player.isChargingWindSphere &&
                     hypot(player.x - rz.x, player.y - rz.y) <= rz.radius + player.windSpherePullRadius * 0.65f
@@ -2646,6 +2730,12 @@ class GameEngine {
                         damageEnemy(e, m.damage, ElementType.THO.color, 38f, 0f, ElementType.THO)
                     }
                 }
+                // Meteor impacting near a tornado evolves it into LỐC THIÊN THẠCH!
+                for (t in activeTornadoes.toList()) {
+                    if (hypot(t.x - m.targetX, t.y - m.targetY) <= m.radius + t.radius * 0.95f) {
+                        meteorizeTornado(t)
+                    }
+                }
                 m.active = false
                 iter.remove()
                 meteorPool.release(m)
@@ -2970,6 +3060,12 @@ class GameEngine {
                 damageEnemy(e, dashDmg, ElementType.LOI.color, knockback = 25f, stunSec = 0.18f, element = ElementType.LOI)
             }
         }
+        // Lướt tia chớp xuyên qua lốc xoáy sẽ kích hoạt LỐC LÔI!
+        for (t in activeTornadoes.toList()) {
+            if (distPointToSegment(t.x, t.y, startX, startY, endX, endY) <= t.radius + 58f) {
+                electrifyTornado(t)
+            }
+        }
 
         spawnLightning(startX, startY - 12f, endX, endY - 12f, ElementType.LOI.color, 0.26f, 5.8f)
         spawnLightning(startX, startY - 4f, endX, endY - 4f, IceWhite, 0.20f, 3.2f)
@@ -3056,6 +3152,11 @@ class GameEngine {
             target.loiDanGroupId = groupId
             target.loiDanTimer = ElementSystem.LOI_DAN_DURATION_SEC
             damageEnemy(target, perHitDmg, ElementType.LOI.color, knockback = 18f, stunSec = 0.25f, element = ElementType.LOI)
+            for (t in activeTornadoes.toList()) {
+                if (distPointToSegment(t.x, t.y, prevX, prevY, tx, ty) <= t.radius + 56f) {
+                    electrifyTornado(t)
+                }
+            }
             burstParticles(tx, ty, 12, ElementType.LOI.color, 230f)
             prevX = tx
             prevY = ty
@@ -3688,24 +3789,50 @@ class GameEngine {
                 t.y = nextY
             }
 
-            // Smoothly enlarge visual height & width when transformed into Fire / Lightning Tornado
+            // Smoothly enlarge visual height & width when transformed into elemental tornadoes
             val targetScale = when {
+                t.isMeteorSwirl -> 1.50f
                 t.isFireSwirl -> 1.48f
-                t.isLightningSwirl -> 1.32f
+                t.isWaterSwirl -> 1.38f
+                t.isLightningSwirl -> 1.34f
                 else -> 1.0f
             }
             t.visualScale += (targetScale - t.visualScale) * (dt * 4.5f).coerceIn(0f, 1f)
 
-            // Also ignite if tornado sweeps over an active Fire Zone or touches a Fire Projectile
-            if (!t.isFireSwirl) {
+            // Evolve wind tornado upon sweeping over active elemental zones, rain, or projectiles
+            if (!isTornadoEvolved(t)) {
                 val touchedFireZone = activeElementZones.any { z ->
                     ElementType.HOA in z.elements && hypot(z.x - t.x, z.y - t.y) <= z.radius + t.radius * 0.72f
                 }
                 val touchedFireProj = activeProjectiles.any { p ->
                     p.active && p.element == ElementType.HOA && hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius * 0.8f
                 }
-                if (touchedFireZone || touchedFireProj) {
-                    igniteTornado(t)
+                val touchedWaterZone = activeElementZones.any { z ->
+                    ElementType.THUY in z.elements && hypot(z.x - t.x, z.y - t.y) <= z.radius + t.radius * 0.72f
+                }
+                val touchedWaterProj = activeProjectiles.any { p ->
+                    p.active && p.element == ElementType.THUY && hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius * 0.8f
+                }
+                val touchedRainZone = activeRainZones.any { rz ->
+                    rz.launchPhase <= 0f && hypot(rz.x - t.x, rz.y - t.y) <= rz.radius + t.radius * 0.78f
+                }
+                val touchedLoiZone = activeElementZones.any { z ->
+                    ElementType.LOI in z.elements && hypot(z.x - t.x, z.y - t.y) <= z.radius + t.radius * 0.72f
+                }
+                val touchedLoiProj = activeProjectiles.any { p ->
+                    p.active && p.element == ElementType.LOI && hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius * 0.8f
+                }
+                val touchedThoZone = activeElementZones.any { z ->
+                    ElementType.THO in z.elements && hypot(z.x - t.x, z.y - t.y) <= z.radius + t.radius * 0.72f
+                }
+                val touchedThoProj = activeProjectiles.any { p ->
+                    p.active && p.element == ElementType.THO && hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius * 0.8f
+                }
+                when {
+                    touchedFireZone || touchedFireProj -> igniteTornado(t)
+                    touchedWaterZone || touchedWaterProj || touchedRainZone -> waterizeTornado(t)
+                    touchedLoiZone || touchedLoiProj -> electrifyTornado(t)
+                    touchedThoZone || touchedThoProj -> meteorizeTornado(t)
                 }
             }
 
@@ -3717,20 +3844,18 @@ class GameEngine {
                 val dist = hypot(dx, dy)
                 if (dist <= t.pullRadius + e.radius) {
                     // Absorb first non-KIM element from marked enemies inside the vortex
-                    if (!t.isFireSwirl && !t.isLightningSwirl && t.absorbedElement == null) {
+                    if (!isTornadoEvolved(t) && t.absorbedElement == null) {
                         val otherElem = e.marks.firstOrNull { it != ElementType.KIM }
-                        if (otherElem == ElementType.HOA) {
-                            igniteTornado(t)
-                        } else if (otherElem == ElementType.LOI) {
-                            t.isLightningSwirl = true
-                            t.absorbedElement = ElementType.LOI
-                            t.radius *= 1.2f
-                            t.tickDamage *= 1.4f
-                            spawnImpactRing(t.x, t.y, t.radius * 1.6f, ElementType.LOI.color, 0.36f, withSpikes = true)
-                            spawnDamageNumber(t.x, t.y - 110f, "★ LỐC XOÁY LÔI!", ElementType.LOI.color, true)
-                        } else if (otherElem != null) {
-                            t.absorbedElement = otherElem
-                            spawnDamageNumber(t.x, t.y - 96f, "HẤP THỤ ${otherElem.shortName}!", otherElem.color, true)
+                        when (otherElem) {
+                            ElementType.HOA -> igniteTornado(t)
+                            ElementType.THUY -> waterizeTornado(t)
+                            ElementType.LOI -> electrifyTornado(t)
+                            ElementType.THO -> meteorizeTornado(t)
+                            null -> Unit
+                            else -> {
+                                t.absorbedElement = otherElem
+                                spawnDamageNumber(t.x, t.y - 96f, "HẤP THỤ ${otherElem.shortName}!", otherElem.color, true)
+                            }
                         }
                     }
 
@@ -3747,8 +3872,9 @@ class GameEngine {
                         e.isElite -> 0.56f
                         else -> 1.0f
                     }
-                    val pullSpeed = 325f * pullWeight * resist
-                    val swirlSpeed = 165f * pullWeight * resist
+                    val pullBoost = if (t.isWaterSwirl) 1.24f else 1.0f
+                    val pullSpeed = 325f * pullWeight * resist * pullBoost
+                    val swirlSpeed = (if (t.isWaterSwirl) 195f else 165f) * pullWeight * resist
                     // Also carry pulled enemies along with the moving funnel
                     val carryFactor = (if (dist < t.radius + e.radius) 0.88f else 0.32f) * resist
 
@@ -3756,6 +3882,67 @@ class GameEngine {
                         .coerceIn(70f, worldWidth - 70f)
                     e.y = (e.y + (ny * pullSpeed + ty * swirlSpeed + t.vy * carryFactor) * dt)
                         .coerceIn(80f, worldHeight - 70f)
+
+                    if (t.isWaterSwirl) {
+                        e.slowTimer = maxOf(e.slowTimer, 1.8f)
+                    }
+                }
+            }
+
+            // Signature ongoing elemental effects for Lightning / Meteor / Water tornadoes
+            t.extraEffectTimer -= dt
+            if (t.extraEffectTimer <= 0f) {
+                when {
+                    t.isLightningSwirl -> {
+                        t.extraEffectTimer = 0.34f
+                        val ang = Random.nextFloat() * (Math.PI * 2f).toFloat()
+                        val rx = t.x + cos(ang) * (t.radius * 0.9f)
+                        val ry = t.y + sin(ang) * (t.radius * 0.5f)
+                        spawnLightning(t.x, t.y - 190f * t.visualScale, rx, ry, ElementType.LOI.color, 0.20f, 3.8f)
+                        val nearby = activeEnemies.filter { it.hp > 0f && hypot(it.x - t.x, it.y - t.y) <= t.pullRadius + it.radius }
+                        nearby.take(3).forEach { target ->
+                            val arcDmg = t.tickDamage * 0.75f
+                            spawnLightning(t.x, t.y - 75f * t.visualScale, target.x, target.y - target.radius * 0.4f, Color(0xFF67E8F9), 0.16f, 3.0f)
+                            target.hp = (target.hp - arcDmg).coerceAtLeast(0f)
+                            target.hitFlashTimer = 0.08f
+                            if (target.kind != EnemyKind.BOSS) {
+                                target.stunTimer = maxOf(target.stunTimer, 0.22f)
+                            }
+                            spawnDamageNumber(target.x, target.y - target.radius - 18f, "${arcDmg.toInt()}", Color(0xFFD8B4FE), false)
+                        }
+                    }
+                    t.isMeteorSwirl -> {
+                        t.extraEffectTimer = 0.58f
+                        val ang = Random.nextFloat() * (Math.PI * 2f).toFloat()
+                        val r = 25f + Random.nextFloat() * (t.radius * 0.85f)
+                        val mx = (t.x + cos(ang) * r).coerceIn(85f, worldWidth - 85f)
+                        val my = (t.y + sin(ang) * r * 0.72f).coerceIn(95f, worldHeight - 85f)
+                        val impactR = 92f
+                        spawnSpellBurst(ElementBurstKind.METEOR_IMPACT, mx, my, 0f, impactR, ElementType.THO.color, EmberOrange, 0.42f)
+                        spawnImpactRing(mx, my, impactR, EmberOrange, 0.30f, withSpikes = true)
+                        burstParticles(mx, my, 10, EmberGold, 190f)
+                        shakeIntensity = maxOf(shakeIntensity, 4.0f)
+                        val meteorDmg = t.tickDamage * 1.45f
+                        for (e in activeEnemies) {
+                            if (e.hp > 0f && hypot(e.x - mx, e.y - my) <= impactR + e.radius) {
+                                e.earthSlowTimer = maxOf(e.earthSlowTimer, 1.5f)
+                                e.slowTimer = maxOf(e.slowTimer, 1.5f)
+                                e.hp = (e.hp - meteorDmg).coerceAtLeast(0f)
+                                e.hitFlashTimer = 0.10f
+                                if (e.hp > 0f && e.kind != EnemyKind.BOSS) {
+                                    e.airVelY = maxOf(e.airVelY, 170f)
+                                    e.airHeight = maxOf(e.airHeight, 2f)
+                                }
+                                spawnDamageNumber(e.x, e.y - e.radius - 20f, "${meteorDmg.toInt()}", EmberOrange, true)
+                            }
+                        }
+                    }
+                    t.isWaterSwirl -> {
+                        t.extraEffectTimer = 0.28f
+                        spawnImpactRing(t.x, t.y, t.radius * 1.18f, Color(0xFF7CEEFF), 0.32f, withSpikes = false)
+                        burstParticles(t.x, t.y - 12f, 8, Color(0xFFB3E5FC), 165f)
+                    }
+                    else -> t.extraEffectTimer = 0.4f
                 }
             }
 
@@ -3763,7 +3950,13 @@ class GameEngine {
             t.tickTimer -= dt
             if (t.tickTimer <= 0f) {
                 t.tickTimer = 0.22f
-                val dmgColor = t.absorbedElement?.color ?: Color(0xFF3EF2E8)
+                val dmgColor = when {
+                    t.isFireSwirl -> EmberGold
+                    t.isWaterSwirl -> Color(0xFF7CEEFF)
+                    t.isLightningSwirl -> Color(0xFFD8B4FE)
+                    t.isMeteorSwirl -> EmberOrange
+                    else -> t.absorbedElement?.color ?: Color(0xFF3EF2E8)
+                }
                 for (e in activeEnemies) {
                     if (e.hp <= 0f) continue
                     val dist = hypot(e.x - t.x, e.y - t.y)
@@ -3791,20 +3984,40 @@ class GameEngine {
                 }
             }
 
-            // Trailing swirling dust puffs and glowing wind/fire motes
+            // Trailing swirling dust puffs and glowing elemental motes
             t.dustTimer -= dt
             if (t.dustTimer <= 0f) {
-                t.dustTimer = if (t.isFireSwirl) 0.045f else 0.07f
-                val dustCol = if (t.isFireSwirl) {
-                    when (Random.nextInt(3)) {
+                t.dustTimer = if (isTornadoEvolved(t)) 0.045f else 0.07f
+                val dustCol = when {
+                    t.isFireSwirl -> when (Random.nextInt(3)) {
                         0 -> Color(0xFFFFF09A)
                         1 -> EmberGold
                         else -> Color(0xFFFF4200)
                     }
-                } else {
-                    if (Random.nextBoolean()) Color(0xFFAA8B73) else (t.absorbedElement?.color ?: Color(0xFF4EFFD6))
+                    t.isWaterSwirl -> when (Random.nextInt(3)) {
+                        0 -> Color(0xFFE0F7FF)
+                        1 -> Color(0xFF38BDF8)
+                        else -> Color(0xFF0284C7)
+                    }
+                    t.isLightningSwirl -> when (Random.nextInt(3)) {
+                        0 -> Color(0xFFF3E8FF)
+                        1 -> ElementType.LOI.color
+                        else -> Color(0xFF67E8F9)
+                    }
+                    t.isMeteorSwirl -> when (Random.nextInt(3)) {
+                        0 -> EmberGold
+                        1 -> EmberOrange
+                        else -> Color(0xFF9A6A3A)
+                    }
+                    else -> if (Random.nextBoolean()) Color(0xFFAA8B73) else (t.absorbedElement?.color ?: Color(0xFF4EFFD6))
                 }
-                burstParticles(t.x + (Random.nextFloat() - 0.5f) * (60f * t.visualScale), t.y + 8f + (Random.nextFloat() - 0.5f) * 18f, if (t.isFireSwirl) 3 else 2, dustCol, if (t.isFireSwirl) 145f else 90f)
+                burstParticles(
+                    t.x + (Random.nextFloat() - 0.5f) * (60f * t.visualScale),
+                    t.y + 8f + (Random.nextFloat() - 0.5f) * 18f,
+                    if (isTornadoEvolved(t)) 3 else 2,
+                    dustCol,
+                    if (isTornadoEvolved(t)) 145f else 90f
+                )
             }
         }
         if (expiredIds.isNotEmpty()) {

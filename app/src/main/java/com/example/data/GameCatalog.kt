@@ -415,7 +415,7 @@ object GameCatalog {
             name = "Phong Long Quyển",
             branch = SkillBranch.ELEMENTAL,
             type = SkillType.ACTIVE,
-            description = "Ấn: Phóng 1 lốc xoáy đi thẳng hút địch & gắn Ấn Kim. Giữ–Thả: Tạo Vòm Gió Xanh quanh bản thân (không thể di chuyển), liên tục hút & giữ địch ở rìa vòng (càng giữ càng to); thả ra tung sóng khí hất tung & đẩy văng xa!",
+            description = "Ấn: Phóng 1 lốc xoáy đi thẳng hút địch & gắn Ấn Kim (kết hợp Hỏa/Thủy/Lôi/Thiên Thạch tạo Lốc Lửa, Lốc Nước, Lốc Lôi, Lốc Thiên Thạch). Giữ–Thả: Tạo Vòm Gió Xanh hút & đẩy văng xa!",
             maxLevel = 5, tier = 1, column = 0,
             energyCost = 22f, cooldownSec = 4.6f,
             basePower = 1.60f, powerPerLevel = 0.28f,

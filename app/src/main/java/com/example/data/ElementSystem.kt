@@ -73,8 +73,8 @@ object ElementSystem {
     val allTwoReactions: List<Pair<String, ElementalReaction>> = listOf(
         "KIM+MỘC" to ElementalReaction("Phong Diệp", "Trói lan + DoT", Color(0xFF54FFB4), 1.85f, rootSec = 1.6f, zoneRadius = 110f, zoneDuration = 3.2f, zoneDotMult = 0.25f),
         "KIM+HỎA" to ElementalReaction("Phong Hỏa", "Lửa lan + Đẩy lùi", Color(0xFFFF9100), 2.1f, knockback = 130f, zoneRadius = 125f, zoneDuration = 3.5f, zoneDotMult = 0.34f),
-        "KIM+THỦY" to ElementalReaction("Bão Tố", "Đẩy mạnh + Chậm rộng", Color(0xFF00D4FF), 1.95f, knockback = 190f, slowSec = 3.2f, zoneRadius = 130f, zoneDuration = 3.0f, zoneDotMult = 0.2f),
-        "KIM+THỔ" to ElementalReaction("Sa Bão", "Mù + Chậm + DoT", Color(0xFFE0BA6E), 1.8f, blindSec = 1.6f, slowSec = 2.6f, zoneRadius = 125f, zoneDuration = 3.6f, zoneDotMult = 0.26f),
+        "KIM+THỦY" to ElementalReaction("Bão Tố", "Đẩy mạnh + Chậm rộng • Gặp Lốc tạo Lốc Nước", Color(0xFF00D4FF), 1.95f, knockback = 190f, slowSec = 3.2f, zoneRadius = 130f, zoneDuration = 3.0f, zoneDotMult = 0.2f),
+        "KIM+THỔ" to ElementalReaction("Sa Bão", "Mù + Chậm + DoT • Gặp Lốc tạo Lốc Thiên Thạch", Color(0xFFE0BA6E), 1.8f, blindSec = 1.6f, slowSec = 2.6f, zoneRadius = 125f, zoneDuration = 3.6f, zoneDotMult = 0.26f),
         "KIM+KIM" to ElementalReaction("Lốc Xoáy", "Hất văng + Hồi năng lượng", Color(0xFF64FFDA), 1.75f, knockback = 160f, lifeStealPct = 0.06f),
         "MỘC+HỎA" to ElementalReaction("Hỏa Bồi Rễ", "+50% sát thương Hỏa lên mục tiêu bị trói + Cháy lan 3m (5% ATK/s)", Color(0xFFFF5722), 2.25f, zoneRadius = 150f, zoneDuration = 3.0f, zoneDotMult = 0.05f),
         "MỘC+THỦY" to ElementalReaction("Rễ Lụt", "Trói + DoT + Hút máu", Color(0xFF00E676), 1.9f, rootSec = 1.8f, lifeStealPct = 0.16f, zoneRadius = 110f, zoneDuration = 3.2f, zoneDotMult = 0.25f),
@@ -83,7 +83,7 @@ object ElementSystem {
         "HỎA+THỔ" to ElementalReaction("Nham Thạch", "Vũng dung nham + Chậm", Color(0xFFFF3D00), 2.35f, slowSec = 2.8f, zoneRadius = 128f, zoneDuration = 4.4f, zoneDotMult = 0.42f),
         "LÔI+THỦY" to ElementalReaction("Điện Cảm", "Lan sát thương sang địch chưa dính ấn trong phạm vi", Color(0xFF67E8F9), 1.95f, zoneRadius = 220f),
         "LÔI+HỎA" to ElementalReaction("Quá Tải", "Nổ sát thương lớn + Choáng 1.4s", Color(0xFFFF6E9C), 2.65f, knockback = 140f, stunSec = 1.4f),
-        "KIM+LÔI" to ElementalReaction("Lốc Xoáy Lôi", "Tạo lốc xoáy sấm sét hút & giật điện liên tục", Color(0xFFB388FF), 2.0f, zoneRadius = 140f, zoneDuration = 3.5f, zoneDotMult = 0.30f),
+        "KIM+LÔI" to ElementalReaction("Lốc Xoáy Lôi", "Tạo Lốc Lôi hút & giật điện liên tục", Color(0xFFB388FF), 2.0f, zoneRadius = 140f, zoneDuration = 3.5f, zoneDotMult = 0.30f),
         "THỔ+LÔI" to ElementalReaction("Triệt Tiêu", "Triệt tiêu ấn còn lại, không gây hiệu ứng", Color(0xFF94A3B8), 0f, isNeutralCancel = true)
     )
 

@@ -280,9 +280,12 @@ data class TornadoEntity(
     var dustTimer: Float = 0.05f,
     var absorbedElement: ElementType? = null,
     var isFireSwirl: Boolean = false,
+    var isWaterSwirl: Boolean = false,
     var isLightningSwirl: Boolean = false,
+    var isMeteorSwirl: Boolean = false,
     var visualScale: Float = 1.0f,
-    var age: Float = 0f
+    var age: Float = 0f,
+    var extraEffectTimer: Float = 0.35f
 )
 
 data class TsunamiWaveEntity(

@@ -1735,33 +1735,44 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
     val cy = t.y
     val sz = t.visualScale
     val isFire = t.isFireSwirl
+    val isWater = t.isWaterSwirl
     val isBolt = t.isLightningSwirl
-    val spin = time * (if (isFire || isBolt) 13.8f else 11.5f) + t.id * 1.7f
+    val isMeteor = t.isMeteorSwirl
+    val isEvolved = isFire || isWater || isBolt || isMeteor
+    val spin = time * (if (isEvolved) 13.8f else 11.5f) + t.id * 1.7f
     val leanSign = if (t.vx >= 0f) 1f else -1f
     val baseTiltX = (t.vx * 0.14f).coerceIn(-38f, 38f) + sin(time * 9f + t.id) * 9f * sz
 
     val absCol = t.absorbedElement?.color
     val coreAqua = when {
         isFire -> Color(0xFFFF5900)
+        isWater -> Color(0xFF0284C7)
         isBolt -> Color(0xFFA855F7)
+        isMeteor -> Color(0xFFD97706)
         absCol != null -> lerp(Color(0xFF00E5FF), absCol, 0.45f)
         else -> Color(0xFF00E5FF)
     }
     val mintTop = when {
         isFire -> Color(0xFFFFCE26)
+        isWater -> Color(0xFF7CEEFF)
         isBolt -> Color(0xFF67E8F9)
+        isMeteor -> Color(0xFFFF9A2E)
         absCol != null -> lerp(Color(0xFF4EFFC6), absCol, 0.38f)
         else -> Color(0xFF4EFFC6)
     }
     val deepCyan = when {
         isFire -> Color(0xFFC41804)
-        isBolt -> Color(0xFF581C87)
+        isWater -> Color(0xFF0C4A6E)
+        isBolt -> Color(0xFF4C1D95)
+        isMeteor -> Color(0xFF5C280E)
         absCol != null -> lerp(Color(0xFF0088CC), absCol, 0.50f)
         else -> Color(0xFF0088CC)
     }
     val whiteGlow = when {
         isFire -> Color(0xFFFFFCE0)
+        isWater -> Color(0xFFEBFBFF)
         isBolt -> Color(0xFFF3E8FF)
+        isMeteor -> Color(0xFFFFF0C8)
         else -> Color(0xFFEFFFFF)
     }
 
@@ -1811,18 +1822,36 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
         size = Size(236f * sz, funnelH * 1.08f)
     )
 
-    // 3. Swirling dust clouds (warm tan for Wind, charred ash/ember glow + roaring ground flame sheets for Fire!)
-    val dustLight = if (isFire) Color(0xFFFF7A26) else Color(0xFFB3947C)
-    val dustMid = if (isFire) Color(0xFF7A2D1B) else Color(0xFF8C6C54)
-    val dustDark = if (isFire) Color(0xFF3E180F) else Color(0xFF5D4636)
+    // 3. Swirling base clouds & signature ground rings for each evolved tornado!
+    val dustLight = when {
+        isFire -> Color(0xFFFF7A26)
+        isWater -> Color(0xFFB3EEFF)
+        isBolt -> Color(0xFFC4B5FD)
+        isMeteor -> Color(0xFFB45309)
+        else -> Color(0xFFB3947C)
+    }
+    val dustMid = when {
+        isFire -> Color(0xFF7A2D1B)
+        isWater -> Color(0xFF0EA5E9)
+        isBolt -> Color(0xFF6D28D9)
+        isMeteor -> Color(0xFF78350F)
+        else -> Color(0xFF8C6C54)
+    }
+    val dustDark = when {
+        isFire -> Color(0xFF3E180F)
+        isWater -> Color(0xFF075985)
+        isBolt -> Color(0xFF2E1065)
+        isMeteor -> Color(0xFF2B1207)
+        else -> Color(0xFF5D4636)
+    }
     for (i in 0 until 7) {
         val ang = spin * 0.55f + i * (PI.toFloat() * 2f / 7f)
         val dist = (34f + (i % 3) * 28f) * sz
         val puffX = cx + cos(ang) * dist * 1.25f
         val puffY = cy + sin(ang) * dist * 0.34f + 4f
-        val puffR = (20f + (i % 3) * 8f) * sz * fade
+        val puffR = ((20f + (i % 3) * 8f) * sz * fade).coerceAtLeast(1f)
         drawCircle(color = dustDark.copy(alpha = 0.42f * fade), radius = puffR * 1.08f, center = Offset(puffX, puffY + 3f))
-        drawCircle(color = (if (i % 2 == 0) dustLight else dustMid).copy(alpha = (if (isFire) 0.56f else 0.64f) * fade), radius = puffR, center = Offset(puffX, puffY))
+        drawCircle(color = (if (i % 2 == 0) dustLight else dustMid).copy(alpha = (if (isEvolved) 0.58f else 0.64f) * fade), radius = puffR, center = Offset(puffX, puffY))
     }
     if (isFire) {
         // Blazing grass-fire flame ring licking up around the Fire Tornado base!
@@ -1832,6 +1861,55 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
             val fy = cy + sin(fa) * 20f * sz + 4f
             drawUprightCelFlame(fx, fy, width = 28f * sz * fade, height = (48f + 22f * abs(sin(time * 12f + f * 1.4f))) * sz * fade, time = time + f, alpha = fade)
         }
+    }
+    if (isWater) {
+        // Roaring seafoam whirlpool ring spinning around the Water Tornado base!
+        val foamRx = (86f * sz * fade).coerceAtLeast(1f)
+        val foamRy = (30f * sz * fade).coerceAtLeast(1f)
+        drawOval(
+            color = Color(0xFF0284C7).copy(alpha = 0.44f * fade),
+            topLeft = Offset(cx - foamRx, cy - foamRy + 4f),
+            size = Size(foamRx * 2f, foamRy * 2f),
+            style = Stroke(width = 7.5f * sz * fade)
+        )
+        drawArc(
+            color = Color(0xFFE0F7FF).copy(alpha = 0.92f * fade),
+            startAngle = (time * 320f) % 360f,
+            sweepAngle = 145f,
+            useCenter = false,
+            topLeft = Offset(cx - foamRx * 0.92f, cy - foamRy * 0.92f + 4f),
+            size = Size(foamRx * 1.84f, foamRy * 1.84f),
+            style = Stroke(width = 4.2f * sz * fade, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(0xFF7CEEFF).copy(alpha = 0.85f * fade),
+            startAngle = (time * 320f + 180f) % 360f,
+            sweepAngle = 120f,
+            useCenter = false,
+            topLeft = Offset(cx - foamRx * 0.78f, cy - foamRy * 0.78f + 4f),
+            size = Size(foamRx * 1.56f, foamRy * 1.56f),
+            style = Stroke(width = 3.6f * sz * fade, cap = StrokeCap.Round)
+        )
+    }
+    if (isMeteor) {
+        // Glowing cracked molten lava ring beneath the Meteor Tornado!
+        val lavaRx = (96f * sz * fade).coerceAtLeast(1f)
+        val lavaRy = (34f * sz * fade).coerceAtLeast(1f)
+        drawOval(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFF6D00).copy(alpha = 0.55f * fade), Color(0xFF7C2D12).copy(alpha = 0.25f * fade), Color.Transparent),
+                center = Offset(cx, cy + 4f),
+                radius = lavaRx
+            ),
+            topLeft = Offset(cx - lavaRx, cy - lavaRy + 4f),
+            size = Size(lavaRx * 2f, lavaRy * 2f)
+        )
+        drawOval(
+            color = Color(0xFFFFB347).copy(alpha = 0.82f * fade),
+            topLeft = Offset(cx - lavaRx * 0.84f, cy - lavaRy * 0.84f + 4f),
+            size = Size(lavaRx * 1.68f, lavaRy * 1.68f),
+            style = Stroke(width = 3.5f * sz * fade)
+        )
     }
 
     // 4. Towering tapered glowing funnel core body (narrow base -> giant flared top)
@@ -1964,23 +2042,71 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
         }
     }
 
-    // 7. Tumbling dark-outlined rock pebbles (glowing volcanic magma rocks in Fire Tornado!)
-    for (p in 0 until 5) {
-        val pa = spin * 0.95f + p * 1.25f
-        val px = cx + cos(pa) * (42f + (p % 2) * 32f) * sz
-        val py = cy + sin(pa) * 20f * sz - (abs(sin(time * 8f + p * 1.7f)) * 22f * sz)
-        drawFacetedBoulder(px, py, (7.5f + (p % 3) * 2.5f) * sz, time * 8f + p, magma = isFire)
+    // 7. Tumbling rocks / Orbiting blazing meteors / Crackling lightning arcs!
+    if (isMeteor) {
+        // 6 giant blazing comet boulders spiraling upward around the Meteor Tornado!
+        for (p in 0 until 6) {
+            val rise = ((time * 0.65f + p * 0.17f) % 1f)
+            val pa = spin * 0.72f + p * (PI.toFloat() * 2f / 6f)
+            val orbitRx = (56f + rise * 78f) * sz
+            val px = cx + baseTiltX * rise + cos(pa) * orbitRx
+            val py = cy - funnelH * (0.08f + rise * 0.88f) + sin(pa) * 22f * sz
+            // Glowing fiery comet tail trailing behind the boulder
+            val tailAngle = pa - 0.38f * leanSign
+            val tx = cx + baseTiltX * rise + cos(tailAngle) * (orbitRx * 1.06f)
+            val ty = cy - funnelH * (0.05f + rise * 0.85f) + sin(tailAngle) * 26f * sz
+            drawLine(
+                brush = Brush.linearGradient(listOf(Color(0xFFFF6D00).copy(alpha = 0.85f * fade), Color.Transparent), Offset(px, py), Offset(tx, ty)),
+                start = Offset(px, py),
+                end = Offset(tx, ty),
+                strokeWidth = 10f * sz * fade,
+                cap = StrokeCap.Round
+            )
+            drawFacetedBoulder(px, py, (12f + (p % 3) * 4.5f) * sz * fade, time * 7.5f + p, magma = true)
+        }
+    } else {
+        for (p in 0 until 5) {
+            val pa = spin * 0.95f + p * 1.25f
+            val px = cx + cos(pa) * (42f + (p % 2) * 32f) * sz
+            val py = cy + sin(pa) * 20f * sz - (abs(sin(time * 8f + p * 1.7f)) * 22f * sz)
+            drawFacetedBoulder(px, py, (7.5f + (p % 3) * 2.5f) * sz, time * 8f + p, magma = isFire)
+        }
     }
 
-    // 8. Sparkling floating turquoise wind motes OR blazing rising golden ember sparks!
-    val moteCount = if (isFire) 12 else 8
+    if (isBolt) {
+        // Jagged crackling lightning arcs whipping around the Lightning Tornado column!
+        for (b in 0 until 4) {
+            val ba = time * 16f + b * (PI.toFloat() * 0.5f)
+            val startH = 0.14f + b * 0.21f
+            val endH = (startH + 0.22f).coerceAtMost(0.95f)
+            val sx = cx + baseTiltX * startH + cos(ba) * (44f + startH * 56f) * sz
+            val sy = cy - funnelH * startH
+            val mx1 = cx + baseTiltX * ((startH + endH) * 0.5f) + sin(ba * 1.9f + b) * (76f * sz)
+            val my1 = cy - funnelH * (startH + (endH - startH) * 0.35f)
+            val mx2 = cx + baseTiltX * ((startH + endH) * 0.5f) - cos(ba * 2.2f + b) * (66f * sz)
+            val my2 = cy - funnelH * (startH + (endH - startH) * 0.72f)
+            val ex = cx + baseTiltX * endH + sin(ba + 1.2f) * (54f + endH * 48f) * sz
+            val ey = cy - funnelH * endH
+            val arcPath = Path().apply {
+                moveTo(sx, sy)
+                lineTo(mx1, my1)
+                lineTo(mx2, my2)
+                lineTo(ex, ey)
+            }
+            drawPath(arcPath, color = Color(0xFFA855F7).copy(alpha = 0.78f * fade), style = Stroke(width = 6.5f * sz * fade, cap = StrokeCap.Round))
+            drawPath(arcPath, color = Color(0xFFF3E8FF).copy(alpha = 0.96f * fade), style = Stroke(width = 2.6f * sz * fade, cap = StrokeCap.Round))
+        }
+    }
+
+    // 8. Sparkling floating motes (droplets for Water, sparks for Fire/Meteor, static orbs for Lightning!)
+    val moteCount = if (isEvolved) 12 else 8
     for (m in 0 until moteCount) {
         val ma = spin * 0.45f + m * (PI.toFloat() * 2f / moteCount)
-        val rise = ((time * (if (isFire) 1.5f else 1.1f) + m * 0.27f) % 1f)
+        val rise = ((time * (if (isEvolved) 1.5f else 1.1f) + m * 0.27f) % 1f)
         val mx = cx + baseTiltX * (0.4f + rise * 0.6f) + cos(ma) * (62f + rise * 82f) * sz
         val my = cy - funnelH * (0.20f + rise * 0.84f)
-        val mr = (4.0f + (m % 2) * 2.6f) * sz * (1f - rise * 0.4f) * fade
-        drawCircle(color = (if (isFire) coreAqua else mintTop).copy(alpha = 0.60f * fade), radius = mr * 2.1f, center = Offset(mx, my))
+        val mr = ((4.0f + (m % 2) * 2.6f) * sz * (1f - rise * 0.4f) * fade).coerceAtLeast(1f)
+        drawCircle(color = (if (isFire || isMeteor) coreAqua else mintTop).copy(alpha = 0.60f * fade), radius = mr * 2.1f, center = Offset(mx, my))
         drawCircle(color = whiteGlow.copy(alpha = 0.96f * fade), radius = mr, center = Offset(mx, my))
     }
 }
