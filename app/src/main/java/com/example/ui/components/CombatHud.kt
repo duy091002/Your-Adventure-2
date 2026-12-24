@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Shield
@@ -58,7 +59,9 @@ import kotlin.math.ceil
 fun CombatHud(
     snapshot: WorldRenderSnapshot,
     skillPoints: Int,
+    supportPoints: Int = 0,
     onSkillTreeClick: () -> Unit,
+    onSupportClick: () -> Unit = {},
     onBlacksmithClick: () -> Unit,
     onPauseClick: () -> Unit,
     onZoomIn: () -> Unit = {},
@@ -225,7 +228,7 @@ fun CombatHud(
                 }
             }
 
-            // Compact quick-menu buttons (Skill Tree & Blacksmith) — 48dp accessible hit targets
+            // Compact quick-menu buttons (Skill Tree, Support & Blacksmith) — 48dp accessible hit targets
             IconButton(
                 onClick = onSkillTreeClick,
                 modifier = Modifier
@@ -237,6 +240,16 @@ fun CombatHud(
                 Icon(Icons.Filled.AccountTree, contentDescription = "Cây kỹ năng", tint = if (skillPoints > 0) JadeEnergy else StormCyan, modifier = Modifier.size(20.dp))
             }
             IconButton(
+                onClick = onSupportClick,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF2B2111), Color(0xFF0D0A06))))
+                    .border(1.4.dp, if (supportPoints > 0) EmberGold else Color(0xFF8A7248), RoundedCornerShape(10.dp))
+                    .testTag("hud_support_button")
+            ) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = "Phép bổ trợ", tint = EmberGold, modifier = Modifier.size(20.dp))
+            }
+            IconButton(
                 onClick = onBlacksmithClick,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -244,7 +257,7 @@ fun CombatHud(
                     .border(1.4.dp, Color(0xFF5A7194), RoundedCornerShape(10.dp))
                     .testTag("hud_blacksmith_button")
             ) {
-                Icon(Icons.Filled.Build, contentDescription = "Lò rèn", tint = EmberGold, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Build, contentDescription = "Lò rèn", tint = StormCyan, modifier = Modifier.size(20.dp))
             }
         }
 

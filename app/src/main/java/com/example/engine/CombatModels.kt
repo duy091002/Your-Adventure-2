@@ -539,5 +539,8 @@ data class WorldRenderSnapshot(
     val skillCooldowns: Map<Int, Float>,
     val skillMaxCooldowns: Map<Int, Float>,
     val activeSkillNames: Map<Int, String>,
+    val equippedSupportIds: Map<Int, String> = emptyMap(),
+    val supportCooldowns: Map<Int, Float> = emptyMap(),
+    val supportMaxCooldowns: Map<Int, Float> = emptyMap(),
     val renderTick: Long = 0L
 )

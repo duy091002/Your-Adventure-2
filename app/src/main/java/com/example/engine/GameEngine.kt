@@ -332,7 +332,9 @@ class GameEngine {
             triggerSpeedlines(0.68f)
             spawnDamageNumber(player.x, player.y - 52f, "LEVEL UP! LV.${progress.level}", EmberGold, true)
             val unlockNote = if (progress.level in 2..5) " + MỞ Ô KN ${progress.level - 1}!" else ""
-            showBanner("LÊN CẤP LV.${progress.level}! (+2 ĐIỂM KN$unlockNote)", 3.0f)
+            val gainedSup = (progress.level / 5) - (prevLevel / 5)
+            val supNote = if (gainedSup > 0) " +$gainedSup ĐIỂM BỔ TRỢ!" else ""
+            showBanner("LÊN CẤP LV.${progress.level}! (+2 ĐIỂM KN$unlockNote$supNote)", 3.2f)
             shakeIntensity = 6f
         }
     }
@@ -1035,6 +1037,68 @@ class GameEngine {
                 }
                 "tech_shadow_clone" -> { /* emitted in spawnShadowClones */ }
                 else -> spawnImpactRing(player.x, player.y, 128f, accent, 0.34f, withSpikes = true)
+            }
+        }
+    }
+
+    fun triggerSupportSkill(slot: Int) {
+        if (phase == GamePhase.DEFEAT) return
+        val aim = resolveAimDirection()
+        val updated = skillSystem.tryCastSupport(
+            slot = slot, progress = currentProgress, stats = currentStats, player = player, aimDir = aim,
+            spawnProjectile = { x, y, vx, vy, r, dmg, life, color, pierce, crescent, stun, kb, slow, blind, elem ->
+                spawnProjectile(true, x, y, vx, vy, r, dmg, life, color, pierce, crescent, stun, kb, slow, blind, elem)
+            },
+            spawnSlash = { x, y, angle, r, color ->
+                activeSlashes.add(SlashArc(x, y, angle, r, color, 0.28f, 0.28f))
+            },
+            onAreaDamage = { cx, cy, r, dmg, kb, color, heal, elem, rootSec, slowSec, blindSec ->
+                applyAreaDamage(cx, cy, r, dmg, kb, color, heal, elem, rootSec, slowSec, blindSec)
+            },
+            onSpawnClones = { count, dur, dmg -> spawnShadowClones(count, dur, dmg) },
+            onBurstParticles = { x, y, count, color, speed -> burstParticles(x, y, count, color, speed) },
+            onScreenShake = { shakeIntensity = maxOf(shakeIntensity, it) }
+        )
+        if (updated != null) {
+            player = updated
+            val skillId = currentProgress.equippedSupports[slot]
+            val aimAngle = atan2(aim.y, aim.x)
+            when (skillId) {
+                "tech_crimson_wave" -> {
+                    spawnFlashLine(player.x + aim.x * 115f, player.y + aim.y * 115f, aimAngle, 320f, CrimsonHp, 0.25f)
+                    spawnImpactRing(player.x, player.y, 150f, CrimsonHp, 0.38f, true, true)
+                    triggerScreenFlash(CrimsonHp, 0.26f)
+                    triggerSpeedlines(0.58f)
+                }
+                "tech_jade_guard" -> {
+                    spawnSpellBurst(ElementBurstKind.VINE_SNARE, player.x, player.y, 0f, 118f, JadeEnergy, IceWhite, 0.56f)
+                    spawnGroundCrack(player.x, player.y + 8f, 92f, JadeEnergy, 1.8f)
+                    spawnImpactRing(player.x, player.y, 135f, JadeEnergy, 0.38f, withSpikes = true)
+                    triggerScreenFlash(JadeEnergy, 0.22f)
+                }
+                "tech_thunder_step" -> {
+                    spawnSpellBurst(ElementBurstKind.CRACKLING_ORB, player.x, player.y, 0f, 108f, StormCyan, EmberGold, 0.58f)
+                    spawnLightning(player.x, player.y - 380f, player.x, player.y, StormCyan, 0.28f, 5.8f)
+                    spawnLightning(player.x - aim.x * 180f, player.y - aim.y * 180f, player.x, player.y, IceWhite, 0.24f, 4.6f)
+                    triggerSpeedlines(0.70f)
+                    spawnImpactRing(player.x, player.y, 142f, StormCyan, 0.34f, withSpikes = true)
+                }
+                "tech_blade_storm" -> {
+                    spawnImpactRing(player.x, player.y, 215f, MysticViolet, 0.48f, true, true)
+                    spawnGroundCrack(player.x, player.y, 158f, MysticViolet, 2.8f)
+                    spawnFlashLine(player.x, player.y, 0.45f, 390f, MysticViolet, 0.26f)
+                    spawnFlashLine(player.x, player.y, -0.45f, 390f, IceWhite, 0.24f)
+                    spawnFlashLine(player.x, player.y, 1.32f, 360f, StormCyan, 0.24f)
+                    spawnFlashLine(player.x, player.y, -1.32f, 360f, MysticViolet, 0.24f)
+                    spawnLightning(player.x - 50f, player.y - 380f, player.x, player.y, MysticViolet, 0.30f, 5.5f)
+                    triggerImpactFrame(0.055f)
+                    triggerHitstop(0.042f)
+                    triggerScreenFlash(MysticViolet, 0.44f)
+                    triggerSpeedlines(0.90f)
+                    triggerCutIn("VẠN KIẾM QUY TÔNG!", "BÃO KIẾM 360°", MysticViolet, 0.72f)
+                }
+                "tech_shadow_clone" -> { /* emitted in spawnShadowClones */ }
+                else -> spawnImpactRing(player.x, player.y, 128f, EmberGold, 0.34f, withSpikes = true)
             }
         }
     }
@@ -4275,7 +4339,11 @@ class GameEngine {
             particles = activeParticles.toList(),
             damageNumbers = activeDamageNumbers.toList(), afterimages = activeAfterimages.map { it.copy() },
             skillCooldowns = skillSystem.cooldowns.toMap(), skillMaxCooldowns = skillSystem.maxCooldowns.toMap(),
-            activeSkillNames = skillSystem.activeSkillNames.toMap(), renderTick = renderTick
+            activeSkillNames = skillSystem.activeSkillNames.toMap(),
+            equippedSupportIds = currentProgress.equippedSupports.toMap(),
+            supportCooldowns = skillSystem.supportCooldowns.toMap(),
+            supportMaxCooldowns = skillSystem.supportMaxCooldowns.toMap(),
+            renderTick = renderTick
         )
     }
 }

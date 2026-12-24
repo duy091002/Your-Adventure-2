@@ -35,6 +35,7 @@ enum class GameScreen {
     TITLE,
     STAGE_SELECT,
     SKILL_TREE,
+    SUPPORT,
     BLACKSMITH,
     BATTLE
 }
@@ -193,6 +194,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun onDash() = engine.triggerDash()
     fun onCastSkill(slot: Int) = engine.triggerSkill(slot)
     fun onReleaseSkill(slot: Int) = engine.releaseSkill(slot)
+    fun onCastSupport(slot: Int) = engine.triggerSupportSkill(slot)
     fun onZoomIn() {
         engine.zoomIn()
         _renderSnapshot.value = engine.snapshot()
@@ -240,6 +242,47 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Đã hoàn lại $spent điểm kỹ năng!")
         } else {
             showToast("Chưa có điểm kỹ năng nào để reset.")
+        }
+    }
+
+    fun upgradeSupport(nodeId: String) {
+        val current = _progress.value
+        val updated = SkillTreeManager.upgradeSupportSkill(current, nodeId)
+        if (updated != current) {
+            applyProgress(updated)
+            val nodeName = GameCatalog.getSkillById(nodeId)?.name ?: "Bổ trợ"
+            showToast("Đã học/nâng cấp bổ trợ $nodeName!")
+        }
+    }
+
+    fun equipSupport(nodeId: String, targetSlot: Int) {
+        val current = _progress.value
+        val updated = SkillTreeManager.equipSupportSkill(current, nodeId, targetSlot)
+        if (updated != current) {
+            applyProgress(updated)
+            val nodeName = GameCatalog.getSkillById(nodeId)?.name ?: "Bổ trợ"
+            showToast("Đã gắn $nodeName vào ô Bổ Trợ ${targetSlot + 1}!")
+        }
+    }
+
+    fun unequipSupport(targetSlot: Int) {
+        val current = _progress.value
+        val updated = SkillTreeManager.unequipSupportSlot(current, targetSlot)
+        if (updated != current) {
+            applyProgress(updated)
+            showToast("Đã tháo phép bổ trợ khỏi ô ${targetSlot + 1}.")
+        }
+    }
+
+    fun resetSupportSkills() {
+        val current = _progress.value
+        val spent = current.supportLevels.values.sum()
+        val updated = SkillTreeManager.resetSupportSkills(current)
+        if (updated != current) {
+            applyProgress(updated)
+            showToast("Đã hoàn lại $spent điểm bổ trợ!")
+        } else {
+            showToast("Chưa có điểm bổ trợ nào để reset.")
         }
     }
 
@@ -302,12 +345,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val newDefeated = if (event.triggerIdCompleted != null) {
             cur.defeatedTriggers + event.triggerIdCompleted
         } else cur.defeatedTriggers
+        val gainedSupport = (lvl / 5) - (cur.level / 5)
 
         applyProgress(
             cur.copy(
                 level = lvl,
                 xp = remXp,
                 skillPoints = cur.skillPoints + gainedSp,
+                supportPoints = cur.supportPoints + gainedSupport,
                 gold = cur.gold + event.goldGained,
                 materials = newMats,
                 defeatedTriggers = newDefeated

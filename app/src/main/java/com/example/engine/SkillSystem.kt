@@ -26,6 +26,9 @@ class SkillSystem {
     val maxCooldowns = mutableMapOf(0 to 4f, 1 to 4f, 2 to 4f, 3 to 4f)
     val activeSkillNames = mutableMapOf<Int, String>()
 
+    val supportCooldowns = mutableMapOf(0 to 0f, 1 to 0f)
+    val supportMaxCooldowns = mutableMapOf(0 to 5f, 1 to 5f)
+
     fun syncFromProgress(progress: PlayerProgress, stats: PlayerStats) {
         val cdrMult = (1f - stats.cooldownReduction).coerceIn(0.5f, 1f)
         for (slot in 0..3) {
@@ -35,10 +38,17 @@ class SkillSystem {
             activeSkillNames[slot] = node?.shortLabel?.ifBlank { node.name } ?: ""
             cooldowns.putIfAbsent(slot, 0f)
         }
+        for (slot in 0..1) {
+            val supportId = progress.equippedSupports[slot]
+            val node = supportId?.let { GameCatalog.getSkillById(it) }
+            supportMaxCooldowns[slot] = (node?.cooldownSec ?: 5f) * cdrMult
+            supportCooldowns.putIfAbsent(slot, 0f)
+        }
     }
 
     fun resetCooldowns() {
         for (slot in 0..3) cooldowns[slot] = 0f
+        for (slot in 0..1) supportCooldowns[slot] = 0f
     }
 
     fun setCooldown(slot: Int, seconds: Float) {
@@ -52,6 +62,9 @@ class SkillSystem {
     fun tick(dt: Float) {
         for (slot in 0..3) {
             cooldowns[slot] = ((cooldowns[slot] ?: 0f) - dt).coerceAtLeast(0f)
+        }
+        for (slot in 0..1) {
+            supportCooldowns[slot] = ((supportCooldowns[slot] ?: 0f) - dt).coerceAtLeast(0f)
         }
     }
 
@@ -104,8 +117,125 @@ class SkillSystem {
         cooldowns[slot] = node.cooldownSec * cdrMult
         maxCooldowns[slot] = node.cooldownSec * cdrMult
 
+        return executeSkillEffect(
+            skillId = skillId,
+            skillLvl = skillLvl,
+            energyCost = node.energyCost,
+            power = power,
+            stats = stats,
+            player = player,
+            dir = dir,
+            baseAngle = baseAngle,
+            spawnProjectile = spawnProjectile,
+            spawnSlash = spawnSlash,
+            onAreaDamage = onAreaDamage,
+            onSpawnZone = onSpawnZone,
+            onSpawnTornado = onSpawnTornado,
+            onSpawnClones = onSpawnClones,
+            onBurstParticles = onBurstParticles,
+            onScreenShake = onScreenShake,
+            onSpawnMocSummons = onSpawnMocSummons,
+            onSpawnMeteors = onSpawnMeteors
+        )
+    }
+
+    fun tryCastSupport(
+        slot: Int,
+        progress: PlayerProgress,
+        stats: PlayerStats,
+        player: PlayerState,
+        aimDir: Vec2,
+        spawnProjectile: (
+            x: Float, y: Float, vx: Float, vy: Float, radius: Float,
+            damage: Float, life: Float, color: Color,
+            pierce: Boolean, isCrescent: Boolean, stunSec: Float,
+            knockback: Float, slowSec: Float, blindSec: Float,
+            element: ElementType?
+        ) -> Unit,
+        spawnSlash: (x: Float, y: Float, angleRad: Float, radius: Float, color: Color) -> Unit,
+        onAreaDamage: (
+            cx: Float, cy: Float, radius: Float, damage: Float,
+            knockback: Float, color: Color, healFactor: Float,
+            element: ElementType?, rootSec: Float, slowSec: Float, blindSec: Float
+        ) -> Unit,
+        onSpawnClones: (count: Int, durationSec: Float, damagePerHit: Float) -> Unit,
+        onBurstParticles: (x: Float, y: Float, count: Int, color: Color, speed: Float) -> Unit,
+        onScreenShake: (Float) -> Unit
+    ): PlayerState? {
+        if (slot < 0 || slot >= progress.unlockedSupportSlots) return null
+        if ((supportCooldowns[slot] ?: 0f) > 0f) return null
+        val skillId = progress.equippedSupports[slot] ?: return null
+        val node = GameCatalog.getSkillById(skillId) ?: return null
+        if (player.energy < node.energyCost) return null
+
+        val skillLvl = (progress.supportLevels[skillId] ?: 1).coerceAtLeast(1)
+        val cdrMult = (1f - stats.cooldownReduction).coerceIn(0.5f, 1f)
+        val power = SkillTreeManager.getSkillPower(progress, skillId)
+        val dir = aimDir.normalized()
+        val baseAngle = atan2(dir.y, dir.x)
+
+        supportCooldowns[slot] = node.cooldownSec * cdrMult
+        supportMaxCooldowns[slot] = node.cooldownSec * cdrMult
+
+        return executeSkillEffect(
+            skillId = skillId,
+            skillLvl = skillLvl,
+            energyCost = node.energyCost,
+            power = power,
+            stats = stats,
+            player = player,
+            dir = dir,
+            baseAngle = baseAngle,
+            spawnProjectile = spawnProjectile,
+            spawnSlash = spawnSlash,
+            onAreaDamage = onAreaDamage,
+            onSpawnZone = { _, _, _, _, _, _, _, _, _, _ -> },
+            onSpawnTornado = { _, _, _, _, _, _, _, _ -> },
+            onSpawnClones = onSpawnClones,
+            onBurstParticles = onBurstParticles,
+            onScreenShake = onScreenShake
+        )
+    }
+
+    private fun executeSkillEffect(
+        skillId: String,
+        skillLvl: Int,
+        energyCost: Float,
+        power: Float,
+        stats: PlayerStats,
+        player: PlayerState,
+        dir: Vec2,
+        baseAngle: Float,
+        spawnProjectile: (
+            x: Float, y: Float, vx: Float, vy: Float, radius: Float,
+            damage: Float, life: Float, color: Color,
+            pierce: Boolean, isCrescent: Boolean, stunSec: Float,
+            knockback: Float, slowSec: Float, blindSec: Float,
+            element: ElementType?
+        ) -> Unit,
+        spawnSlash: (x: Float, y: Float, angleRad: Float, radius: Float, color: Color) -> Unit,
+        onAreaDamage: (
+            cx: Float, cy: Float, radius: Float, damage: Float,
+            knockback: Float, color: Color, healFactor: Float,
+            element: ElementType?, rootSec: Float, slowSec: Float, blindSec: Float
+        ) -> Unit,
+        onSpawnZone: (
+            name: String, x: Float, y: Float, radius: Float, color: Color,
+            life: Float, dotDamage: Float, slowSec: Float, rootSec: Float,
+            elements: Set<ElementType>
+        ) -> Unit,
+        onSpawnTornado: (
+            x: Float, y: Float, vx: Float, vy: Float,
+            radius: Float, pullRadius: Float, tickDamage: Float, duration: Float
+        ) -> Unit,
+        onSpawnClones: (count: Int, durationSec: Float, damagePerHit: Float) -> Unit,
+        onBurstParticles: (x: Float, y: Float, count: Int, color: Color, speed: Float) -> Unit,
+        onScreenShake: (Float) -> Unit,
+        onSpawnMocSummons: ((count: Int) -> Unit)? = null,
+        onSpawnMeteors: ((count: Int) -> Unit)? = null
+    ): PlayerState {
         var updatedPlayer = player.copy(
-            energy = (player.energy - node.energyCost).coerceAtLeast(0f),
+            energy = (player.energy - energyCost).coerceAtLeast(0f),
             facingX = dir.x,
             facingY = dir.y,
             attackTimer = 0.28f

@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 enum class SkillBranch(val displayName: String) {
     ELEMENTAL("Ngũ Hành"),
-    TECHNIQUE("Võ Kỹ"),
+    TECHNIQUE("Bổ Trợ"),
     PASSIVE("Nội Tại")
 }
 
@@ -226,7 +226,11 @@ data class PlayerProgress(
     // Open world save point & discovered shrines
     val lastSavePointId: String = "w1_sp_entry",
     val unlockedSavePoints: Set<String> = setOf("w1_sp_entry"),
-    val defeatedTriggers: Set<String> = emptySet()
+    val defeatedTriggers: Set<String> = emptySet(),
+    // Separate Võ Kỹ / Bổ Trợ branch (earns +1 point every 5 levels, 2 active slots near bottom-center HUD)
+    val supportPoints: Int = 0,
+    val supportLevels: Map<String, Int> = emptyMap(),
+    val equippedSupports: Map<Int, String> = emptyMap()
 ) {
     val xpToNextLevel: Int
         get() = 80 + (level - 1) * 65
@@ -234,4 +238,10 @@ data class PlayerProgress(
     // Lv.1 starts with basic attack only (0 slots). Lv.2 -> 1, Lv.3 -> 2, Lv.4 -> 3, Lv.5+ -> 4 independent slots.
     val unlockedSkillSlots: Int
         get() = (level - 1).coerceIn(0, 4)
+
+    val unlockedSupportSlots: Int
+        get() = 2
+
+    val nextSupportPointLevel: Int
+        get() = ((level / 5) + 1) * 5
 }

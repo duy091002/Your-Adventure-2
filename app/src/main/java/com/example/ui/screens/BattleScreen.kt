@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,7 +114,9 @@ fun BattleScreen(
             CombatHud(
                 snapshot = snapshot,
                 skillPoints = progress.skillPoints,
+                supportPoints = progress.supportPoints,
                 onSkillTreeClick = { onOpenSubmenu(GameScreen.SKILL_TREE) },
+                onSupportClick = { onOpenSubmenu(GameScreen.SUPPORT) },
                 onBlacksmithClick = { onOpenSubmenu(GameScreen.BLACKSMITH) },
                 onPauseClick = { viewModel.togglePause() },
                 onZoomIn = { viewModel.onZoomIn() },
@@ -139,7 +142,7 @@ fun BattleScreen(
             }
 
             Column(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -182,24 +185,65 @@ fun BattleScreen(
 
             VirtualJoystick(
                 onMoveChanged = { viewModel.setMoveInput(it) },
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 20.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 18.dp),
                 size = 128.dp
             )
 
-            // Bottom-Right: ĐÁNH + NÉ + 4 Independent Skill Slots (unlocked gradually from Lv.2 to Lv.5!)
+            // Bottom-Center: 2 phép Bổ Trợ (Võ Kỹ) side-by-side (Wild Rift style)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (sSlot in 0..1) {
+                    val supId = progress.equippedSupports[sSlot]
+                    val supNode = supId?.let { GameCatalog.getSkillById(it) }
+                    val supCd = snapshot.supportCooldowns[sSlot] ?: 0f
+                    val supMaxCd = snapshot.supportMaxCooldowns[sSlot] ?: 5f
+                    if (supNode == null) {
+                        ActionSkillButton(
+                            icon = Icons.Filled.Add,
+                            label = if (progress.supportPoints > 0) "GẮN" else "BỔ TRỢ",
+                            accentColor = EmberGold,
+                            cooldownRemaining = 0f,
+                            cooldownMax = 0f,
+                            enabled = true,
+                            size = 54.dp,
+                            testTag = "btn_support_slot_empty_$sSlot",
+                            onCast = { onOpenSubmenu(GameScreen.SUPPORT) }
+                        )
+                    } else {
+                        ActionSkillButton(
+                            icon = supportIcon(supNode),
+                            label = supNode.shortLabel.replace("\n", " "),
+                            accentColor = supportColor(supNode),
+                            cooldownRemaining = supCd,
+                            cooldownMax = supMaxCd,
+                            enabled = snapshot.player.energy >= supNode.energyCost,
+                            size = 54.dp,
+                            testTag = "btn_support_slot_$sSlot",
+                            onCast = { viewModel.onCastSupport(sSlot) }
+                        )
+                    }
+                }
+            }
+
+            // Bottom-Right: Đánh thường + 4 Skill xếp cung tròn + 1 Lướt (Wild Rift style)
             val unlockedSlots = progress.unlockedSkillSlots
             val slotOffsets = listOf(
-                (-109).dp to (-23).dp,  // Slot 0 (Lv.2)
-                (-79).dp to (-87).dp,   // Slot 1 (Lv.3)
-                (-19).dp to (-109).dp,  // Slot 2 (Lv.4)
-                (-146).dp to (-96).dp   // Slot 3 (Lv.5)
+                (-118).dp to (-8).dp,   // Slot 0 (Lv.2) - bottom-left of arc
+                (-104).dp to (-68).dp,  // Slot 1 (Lv.3) - mid-lower-left of arc
+                (-60).dp to (-114).dp,  // Slot 2 (Lv.4) - upper-left of arc
+                (-2).dp to (-130).dp    // Slot 3 (Lv.5) - top above Basic Attack
             )
 
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 18.dp, bottom = 14.dp)
-                    .size(width = 246.dp, height = 184.dp)
+                    .padding(end = 14.dp, bottom = 10.dp)
+                    .size(width = 246.dp, height = 194.dp)
             ) {
                 // ĐÁNH (Combo kiếm 7 đòn + nhấn giữ tụ lực đâm mạnh; khi Hóa Thần chuyển thành Đánh Thường Cường Hóa!)
                 ChargeAttackButton(
@@ -210,14 +254,14 @@ fun BattleScreen(
                     chargeRatio = snapshot.player.chargeRatio,
                     isHoaThan = snapshot.player.isHoaThan,
                     hoaThanAttackCd = snapshot.player.hoaThanAttackCd,
-                    size = 82.dp,
+                    size = 78.dp,
                     testTag = "btn_basic_attack",
                     onPressStart = { viewModel.onBasicAttackPress() },
                     onRelease = { viewModel.onBasicAttackRelease() },
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = (-2).dp)
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp, y = (-4).dp)
                 )
 
-                // 4 Balanced Independent Skill Slots (NO S1/S2/S3/ULT!)
+                // 4 Balanced Independent Skill Slots (arranged in a smooth arc around Basic Attack)
                 for (slot in 0..3) {
                     val (ox, oy) = slotOffsets[slot]
                     val isSlotUnlocked = slot < unlockedSlots
@@ -271,6 +315,8 @@ fun BattleScreen(
                         isChanneling = isChan,
                         channelingLabel = chanLabel,
                         channelingProgress = chanProgress,
+                        size = 52.dp,
+                        isUltimate = slot == 3,
                         onCast = { viewModel.onCastSkill(slot) },
                         onRelease = if (isHoldSkill) {
                             { viewModel.onReleaseSkill(slot) }
@@ -281,18 +327,18 @@ fun BattleScreen(
                     )
                 }
 
-                // NÉ (Dash)
+                // 1 LƯỚT (Dash)
                 ActionSkillButton(
                     icon = Icons.Filled.DoubleArrow,
-                    label = "NÉ",
+                    label = "LƯỚT",
                     accentColor = IceWhite,
                     cooldownRemaining = snapshot.player.dashCooldown,
                     cooldownMax = 1.45f,
                     enabled = true,
-                    size = 50.dp,
+                    size = 48.dp,
                     testTag = "btn_dash",
                     onCast = { viewModel.onDash() },
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-184).dp, y = (-17).dp)
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-180).dp, y = (-10).dp)
                 )
             }
         }
@@ -307,10 +353,13 @@ fun BattleScreen(
                 OutlinedButton(onClick = onOpenWorldMap, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                     Text("BẢN ĐỒ & DỊCH CHUYỂN", style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SKILL_TREE) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SKILL_TREE) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("CÂY KỸ NĂNG", style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.BLACKSMITH) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SUPPORT) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text("PHÉP BỔ TRỢ (VÕ KỸ)", style = MaterialTheme.typography.labelLarge, color = EmberGold)
+                }
+                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.BLACKSMITH) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("LÒ RÈN THỢ RÈN", style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedButton(onClick = onExitToHome, modifier = Modifier.fillMaxWidth().height(44.dp)) {
@@ -331,8 +380,11 @@ fun BattleScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = JadeEnergy, contentColor = VoidNight),
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_respawn_save")
                 ) { Text("HỒI SINH TẠI ĐIỂM LƯU", style = MaterialTheme.typography.labelLarge) }
-                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SKILL_TREE) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SKILL_TREE) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("NÂNG CẤP KỸ NĂNG", style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(onClick = { onOpenSubmenu(GameScreen.SUPPORT) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text("NÂNG CẤP BỔ TRỢ", style = MaterialTheme.typography.labelLarge, color = EmberGold)
                 }
                 OutlinedButton(onClick = onExitToHome, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                     Text("VỀ TRANG CHỦ", style = MaterialTheme.typography.labelLarge)
@@ -353,13 +405,14 @@ private fun IndependentSkillSlotButton(
     isChanneling: Boolean,
     channelingLabel: String = "PHUN!",
     channelingProgress: Float? = null,
+    size: Dp = 52.dp,
+    isUltimate: Boolean = false,
     onCast: () -> Unit,
     onRelease: (() -> Unit)?,
     onOpenSkillTree: () -> Unit,
     onLockedClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val size: Dp = 54.dp
     if (!isSlotUnlocked) {
         ActionSkillButton(
             icon = Icons.Filled.Lock,
@@ -398,6 +451,7 @@ private fun IndependentSkillSlotButton(
             testTag = "btn_skill_slot_$slot",
             onCast = onCast,
             onRelease = onRelease,
+            isUltimate = isUltimate,
             isChanneling = isChanneling,
             channelingLabel = channelingLabel,
             channelingProgress = channelingProgress,

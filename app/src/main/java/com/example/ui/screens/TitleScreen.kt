@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PlayArrow
@@ -66,6 +67,7 @@ fun TitleScreen(
     onPlayClick: () -> Unit,
     onStagesClick: () -> Unit,
     onSkillTreeClick: () -> Unit,
+    onSupportClick: () -> Unit = {},
     onBlacksmithClick: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize().background(VoidNight)) {
@@ -145,6 +147,12 @@ fun TitleScreen(
                         value = "${progress.skillPoints}",
                         accent = JadeEnergy,
                         highlight = progress.skillPoints > 0
+                    )
+                    ResourcePill(
+                        label = "BỔ TRỢ",
+                        value = "${progress.supportPoints}",
+                        accent = EmberGold,
+                        highlight = progress.supportPoints > 0
                     )
                 }
             }
@@ -226,6 +234,13 @@ fun TitleScreen(
                     accent = JadeEnergy,
                     testTag = "nav_skill_tree_button",
                     onClick = onSkillTreeClick
+                )
+                MenuShortcutButton(
+                    label = if (progress.supportPoints > 0) "BỔ TRỢ (${progress.supportPoints})" else "BỔ TRỢ",
+                    icon = Icons.Filled.AutoAwesome,
+                    accent = EmberGold,
+                    testTag = "nav_support_button",
+                    onClick = onSupportClick
                 )
                 MenuShortcutButton(
                     label = "THỢ RÈN",

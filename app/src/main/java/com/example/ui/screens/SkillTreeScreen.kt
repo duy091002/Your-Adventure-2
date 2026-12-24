@@ -209,7 +209,7 @@ fun SkillTreeScreen(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(listOf(SkillBranch.ELEMENTAL, SkillBranch.TECHNIQUE, SkillBranch.PASSIVE)) { branch ->
+                items(listOf(SkillBranch.ELEMENTAL, SkillBranch.PASSIVE)) { branch ->
                     val nodes = remember(branch) { GameCatalog.skillNodes.filter { it.branch == branch } }
                     Column(
                         modifier = Modifier

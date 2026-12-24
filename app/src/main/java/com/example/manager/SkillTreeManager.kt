@@ -3,19 +3,25 @@ package com.example.manager
 import com.example.data.GameCatalog
 import com.example.data.PlayerProgress
 import com.example.data.PlayerStats
+import com.example.data.SkillBranch
 import com.example.data.SkillNodeData
 import com.example.data.SkillType
 
 /**
- * Quản lý cây kỹ năng độc lập cân bằng:
- * - Lv.1 bắt đầu chỉ có đánh thường (0 ô kỹ năng mở, 0 điểm KN).
- * - Lên cấp mở dần 4 ô độc lập (Lv.2 → Ô 1, Lv.3 → Ô 2, Lv.4 → Ô 3, Lv.5+ → Ô 4).
- * - Mọi kỹ năng chủ động (Ngũ Hành, Phân Thân, Võ Kỹ) đều có thể học và gắn tự do vào bất kỳ ô nào đã mở!
+ * Quản lý 2 hệ thống tách biệt:
+ * 1) Cây Kỹ Năng (Ngũ Hành & Nội Tại): dùng `skillPoints`, gắn vào 4 ô kỹ năng góc phải (mở Lv.2→Lv.5).
+ * 2) Nhánh Bổ Trợ (Võ Kỹ): dùng `supportPoints` (+1 điểm mỗi 5 cấp), gắn vào 2 ô bổ trợ gần giữa màn hình.
  */
 object SkillTreeManager {
 
+    fun isSupportNode(node: SkillNodeData): Boolean = node.branch == SkillBranch.TECHNIQUE
+
     fun isUnlocked(progress: PlayerProgress, node: SkillNodeData): Boolean {
-        return (progress.skillLevels[node.id] ?: 0) > 0
+        return if (isSupportNode(node)) {
+            (progress.supportLevels[node.id] ?: 0) > 0
+        } else {
+            (progress.skillLevels[node.id] ?: 0) > 0
+        }
     }
 
     fun getConflictingExclusiveNode(progress: PlayerProgress, node: SkillNodeData): SkillNodeData? {
@@ -26,6 +32,7 @@ object SkillTreeManager {
     }
 
     fun canUpgrade(progress: PlayerProgress, node: SkillNodeData): Boolean {
+        if (isSupportNode(node)) return false
         if (progress.skillPoints <= 0) return false
         val currentLvl = progress.skillLevels[node.id] ?: 0
         if (currentLvl >= node.maxLevel) return false
@@ -67,12 +74,12 @@ object SkillTreeManager {
 
     fun equipActiveSkill(progress: PlayerProgress, nodeId: String, targetSlot: Int): PlayerProgress {
         val node = GameCatalog.getSkillById(nodeId) ?: return progress
+        if (isSupportNode(node)) return progress
         if (node.type != SkillType.ACTIVE) return progress
         if (!isUnlocked(progress, node)) return progress
         if (targetSlot < 0 || targetSlot >= progress.unlockedSkillSlots) return progress
 
         val newEquipped = progress.equippedSkills.toMutableMap()
-        // If this skill is already in another slot, swap cleanly so no duplicate clutter
         val previousSlot = newEquipped.entries.firstOrNull { it.value == nodeId }?.key
         val occupant = newEquipped[targetSlot]
         if (previousSlot != null && previousSlot != targetSlot) {
@@ -89,9 +96,73 @@ object SkillTreeManager {
         return progress.copy(equippedSkills = newEquipped)
     }
 
+    // === NHÁNH BỔ TRỢ (VÕ KỸ) — TÁCH BIỆT HOÀN TOÀN VỚI CÂY KỸ NĂNG ===
+
+    fun canUpgradeSupport(progress: PlayerProgress, node: SkillNodeData): Boolean {
+        if (!isSupportNode(node)) return false
+        if (progress.supportPoints <= 0) return false
+        val currentLvl = progress.supportLevels[node.id] ?: 0
+        return currentLvl < node.maxLevel
+    }
+
+    fun upgradeSupportSkill(progress: PlayerProgress, nodeId: String): PlayerProgress {
+        val node = GameCatalog.getSkillById(nodeId) ?: return progress
+        if (!canUpgradeSupport(progress, node)) return progress
+        val currentLvl = progress.supportLevels[nodeId] ?: 0
+        val newLevels = progress.supportLevels.toMutableMap().apply {
+            put(nodeId, currentLvl + 1)
+        }
+        val newEquipped = progress.equippedSupports.toMutableMap()
+        if (currentLvl == 0 && node.id !in newEquipped.values) {
+            val openSlot = (0 until progress.unlockedSupportSlots).firstOrNull { it !in newEquipped }
+            if (openSlot != null) {
+                newEquipped[openSlot] = node.id
+            }
+        }
+        return progress.copy(
+            supportPoints = progress.supportPoints - 1,
+            supportLevels = newLevels,
+            equippedSupports = newEquipped
+        )
+    }
+
+    fun equipSupportSkill(progress: PlayerProgress, nodeId: String, targetSlot: Int): PlayerProgress {
+        val node = GameCatalog.getSkillById(nodeId) ?: return progress
+        if (!isSupportNode(node)) return progress
+        if (!isUnlocked(progress, node)) return progress
+        if (targetSlot < 0 || targetSlot >= progress.unlockedSupportSlots) return progress
+
+        val newEquipped = progress.equippedSupports.toMutableMap()
+        val previousSlot = newEquipped.entries.firstOrNull { it.value == nodeId }?.key
+        val occupant = newEquipped[targetSlot]
+        if (previousSlot != null && previousSlot != targetSlot) {
+            if (occupant != null) newEquipped[previousSlot] = occupant
+            else newEquipped.remove(previousSlot)
+        }
+        newEquipped[targetSlot] = nodeId
+        return progress.copy(equippedSupports = newEquipped)
+    }
+
+    fun unequipSupportSlot(progress: PlayerProgress, targetSlot: Int): PlayerProgress {
+        if (targetSlot !in progress.equippedSupports) return progress
+        val newEquipped = progress.equippedSupports.toMutableMap().apply { remove(targetSlot) }
+        return progress.copy(equippedSupports = newEquipped)
+    }
+
+    fun resetSupportSkills(progress: PlayerProgress): PlayerProgress {
+        val spent = progress.supportLevels.values.sum()
+        if (spent <= 0 && progress.equippedSupports.isEmpty()) return progress
+        return progress.copy(
+            supportPoints = progress.supportPoints + spent,
+            supportLevels = emptyMap(),
+            equippedSupports = emptyMap()
+        )
+    }
+
     fun getSkillPower(progress: PlayerProgress, skillId: String): Float {
         val node = GameCatalog.getSkillById(skillId) ?: return 1f
-        val level = (progress.skillLevels[skillId] ?: 1).coerceAtLeast(1)
+        val rawLvl = if (isSupportNode(node)) progress.supportLevels[skillId] else progress.skillLevels[skillId]
+        val level = (rawLvl ?: 1).coerceAtLeast(1)
         return node.basePower + (level - 1) * node.powerPerLevel
     }
 

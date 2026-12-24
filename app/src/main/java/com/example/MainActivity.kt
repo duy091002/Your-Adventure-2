@@ -38,6 +38,7 @@ import com.example.ui.screens.BattleScreen
 import com.example.ui.screens.BlacksmithScreen
 import com.example.ui.screens.SkillTreeScreen
 import com.example.ui.screens.StageSelectScreen
+import com.example.ui.screens.SupportScreen
 import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.VoidNight
 import com.example.ui.theme.YourAdventureTheme
@@ -79,6 +80,7 @@ class MainActivity : ComponentActivity() {
                                 onPlayClick = { vm.enterOpenWorld() },
                                 onStagesClick = { vm.navigateTo(GameScreen.STAGE_SELECT) },
                                 onSkillTreeClick = { vm.navigateTo(GameScreen.SKILL_TREE) },
+                                onSupportClick = { vm.navigateTo(GameScreen.SUPPORT) },
                                 onBlacksmithClick = { vm.navigateTo(GameScreen.BLACKSMITH) }
                             )
                             GameScreen.STAGE_SELECT -> StageSelectScreen(
@@ -94,6 +96,14 @@ class MainActivity : ComponentActivity() {
                                 onEquip = { id, slot -> vm.equipActiveSkill(id, slot) },
                                 onUnequip = { slot -> vm.unequipSlot(slot) },
                                 onResetSkills = { vm.resetSkills() }
+                            )
+                            GameScreen.SUPPORT -> SupportScreen(
+                                progress = progress,
+                                onBack = { vm.returnFromSubmenu() },
+                                onUpgradeSupport = { vm.upgradeSupport(it) },
+                                onEquipSupport = { id, slot -> vm.equipSupport(id, slot) },
+                                onUnequipSupport = { slot -> vm.unequipSupport(slot) },
+                                onResetSupport = { vm.resetSupportSkills() }
                             )
                             GameScreen.BLACKSMITH -> BlacksmithScreen(
                                 progress = progress,
