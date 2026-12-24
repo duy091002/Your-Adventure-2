@@ -41,6 +41,12 @@ enum class ElementType(
         shortName = "THỔ",
         color = Color(0xFFD4A359),
         skillNames = listOf("Thạch Đạn", "Địa Chấn", "Nham Giáp", "Cát Trời Chôn Vùi")
+    ),
+    LOI(
+        displayName = "Lôi (Sấm/Sét)",
+        shortName = "LÔI",
+        color = Color(0xFFA855F7),
+        skillNames = listOf("Tia Chớp", "Lôi Dẫn", "Lôi Bộ", "Thiên Lôi")
     )
 }
 
@@ -57,7 +63,9 @@ data class ElementalReaction(
     val lifeStealPct: Float = 0f,
     val zoneRadius: Float = 0f,
     val zoneDuration: Float = 0f,
-    val zoneDotMult: Float = 0f
+    val zoneDotMult: Float = 0f,
+    val stunSec: Float = 0f,
+    val isNeutralCancel: Boolean = false
 )
 
 object ElementSystem {
@@ -72,13 +80,22 @@ object ElementSystem {
         "MỘC+THỦY" to ElementalReaction("Rễ Lụt", "Trói + DoT + Hút máu", Color(0xFF00E676), 1.9f, rootSec = 1.8f, lifeStealPct = 0.16f, zoneRadius = 110f, zoneDuration = 3.2f, zoneDotMult = 0.25f),
         "THỦY+HỎA" to ElementalReaction("Hơi Nước", "Nổ đẩy lùi + Mù", Color(0xFFECEFF1), 2.15f, knockback = 150f, blindSec = 1.5f),
         "THỦY+THỔ" to ElementalReaction("Bùn", "Chậm mạnh + Dính chân", Color(0xFF8D6E63), 1.7f, slowSec = 3.8f, rootSec = 1.2f, zoneRadius = 120f, zoneDuration = 4.0f, zoneDotMult = 0.18f),
-        "HỎA+THỔ" to ElementalReaction("Nham Thạch", "Vũng dung nham + Chậm", Color(0xFFFF3D00), 2.35f, slowSec = 2.8f, zoneRadius = 128f, zoneDuration = 4.4f, zoneDotMult = 0.42f)
+        "HỎA+THỔ" to ElementalReaction("Nham Thạch", "Vũng dung nham + Chậm", Color(0xFFFF3D00), 2.35f, slowSec = 2.8f, zoneRadius = 128f, zoneDuration = 4.4f, zoneDotMult = 0.42f),
+        "LÔI+THỦY" to ElementalReaction("Điện Cảm", "Lan sát thương sang địch chưa dính ấn trong phạm vi", Color(0xFF67E8F9), 1.95f, zoneRadius = 220f),
+        "LÔI+HỎA" to ElementalReaction("Quá Tải", "Nổ sát thương lớn + Choáng 1.4s", Color(0xFFFF6E9C), 2.65f, knockback = 140f, stunSec = 1.4f),
+        "KIM+LÔI" to ElementalReaction("Lốc Xoáy Lôi", "Tạo lốc xoáy sấm sét hút & giật điện liên tục", Color(0xFFB388FF), 2.0f, zoneRadius = 140f, zoneDuration = 3.5f, zoneDotMult = 0.30f),
+        "THỔ+LÔI" to ElementalReaction("Triệt Tiêu", "Triệt tiêu ấn còn lại, không gây hiệu ứng", Color(0xFF94A3B8), 0f, isNeutralCancel = true)
     )
 
+    const val ELEMENT_MARK_DURATION_SEC = 12.0f
     const val HOA_BOI_RE_FIRE_MULT = 1.50f
     const val HOA_BOI_RE_SPREAD_RADIUS_PX = 150f // 3m
     const val HOA_BOI_RE_BURN_SEC = 3.0f
     const val HOA_BOI_RE_BURN_ATK_PCT = 0.05f
+    const val LOI_DAN_DURATION_SEC = 6.0f
+    const val LOI_DAN_SHARE_PCT = 0.45f
+    const val LOI_THUY_SPREAD_RADIUS_PX = 220f
+    const val LOI_HOA_STUN_SEC = 1.4f
 
     val allThreeReactions: List<Pair<String, ElementalReaction>> = listOf(
         "KIM+MỘC+THỦY" to ElementalReaction("Hồng Thủy Lâm", "Trói + Chậm rộng + Hút máu", Color(0xFF00E5B0), 3.4f, true, rootSec = 2.2f, slowSec = 4.0f, lifeStealPct = 0.2f, zoneRadius = 185f, zoneDuration = 4.5f, zoneDotMult = 0.38f),
@@ -106,6 +123,11 @@ object ElementSystem {
             pair == setOf(ElementType.THUY, ElementType.HOA) -> lookup2("THỦY+HỎA")
             pair == setOf(ElementType.THUY, ElementType.THO) -> lookup2("THỦY+THỔ")
             pair == setOf(ElementType.HOA, ElementType.THO) -> lookup2("HỎA+THỔ")
+            pair == setOf(ElementType.LOI, ElementType.THUY) -> lookup2("LÔI+THỦY")
+            pair == setOf(ElementType.LOI, ElementType.HOA) -> lookup2("LÔI+HỎA")
+            pair == setOf(ElementType.KIM, ElementType.LOI) -> lookup2("KIM+LÔI")
+            pair == setOf(ElementType.THO, ElementType.LOI) -> lookup2("THỔ+LÔI")
+            // MỘC + LÔI không có hiệu ứng phản ứng
             else -> null
         }
     }

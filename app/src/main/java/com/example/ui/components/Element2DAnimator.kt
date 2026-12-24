@@ -21,6 +21,7 @@ import com.example.engine.ElementSpellBurst
 import com.example.engine.ElementZone
 import com.example.engine.EnemyEntity
 import com.example.engine.MeteorSnapshot
+import com.example.engine.MocGreatTreeEntity
 import com.example.engine.MocSummonSnapshot
 import com.example.engine.PlayerState
 import com.example.engine.ProjectileEntity
@@ -31,6 +32,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
@@ -131,8 +133,30 @@ internal fun DrawScope.drawElementProjectile2D(p: ProjectileEntity, time: Float)
         ElementType.KIM -> drawWindSwirlCrescent(p.x, p.y, angleDeg, r * 1.85f, time + p.x * 0.015f)
         ElementType.MOC -> drawBraidedVineLance(p.x, p.y, angleDeg, r * 1.75f, time + p.x * 0.02f)
         ElementType.THO -> drawFacetedBoulder(p.x, p.y, r * 1.35f, time * 7f + p.x * 0.05f, magma = false)
+        ElementType.LOI -> drawLightningProjectile2D(p.x, p.y, angleDeg, r * 1.7f, time + p.x * 0.02f)
     }
     return true
+}
+
+private fun DrawScope.drawLightningProjectile2D(cx: Float, cy: Float, angleDeg: Float, r: Float, time: Float) {
+    val jitter = sin(time * 38f) * r * 0.25f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFFE9D5FF).copy(alpha = 0.65f), Color(0xFFA855F7).copy(alpha = 0.35f), Color.Transparent),
+            center = Offset(cx, cy), radius = r * 1.8f
+        ),
+        radius = r * 1.8f, center = Offset(cx, cy)
+    )
+    rotate(angleDeg, pivot = Offset(cx, cy)) {
+        val bolt = Path().apply {
+            moveTo(cx + r * 1.1f, cy)
+            lineTo(cx + r * 0.25f, cy - r * 0.36f + jitter)
+            lineTo(cx + r * 0.05f, cy + r * 0.22f - jitter * 0.6f)
+            lineTo(cx - r * 1.25f, cy + jitter * 0.4f)
+        }
+        drawPath(bolt, color = Color(0xFFA855F7), style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(bolt, color = Color.White, style = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
 }
 
 private fun DrawScope.drawCelShadedFireball(cx: Float, cy: Float, angleDeg: Float, r: Float, time: Float) {
@@ -413,10 +437,11 @@ internal fun DrawScope.drawElementZone2D(z: ElementZone, time: Float) {
     val hasThuy = ElementType.THUY in elems
     val hasHoa = ElementType.HOA in elems
     val hasTho = ElementType.THO in elems
+    val hasLoi = ElementType.LOI in elems
     val isSteam = (hasThuy && hasHoa) || z.name.contains("Hơi") || z.name.contains("Tro")
     val isMud = (hasThuy && hasTho) || z.name.contains("Bùn") || z.name.contains("Đầm Lầy")
     val isLava = (hasHoa && hasTho) || z.name.contains("Nham") || z.name.contains("Than") || z.name.contains("Suối Lửa")
-    val isStorm = z.name.contains("Lôi Bão") || z.name.contains("Bão Tố") || elems.size >= 3
+    val isStorm = hasLoi || z.name.contains("Lôi Bão") || z.name.contains("Bão Tố") || elems.size >= 3
 
     val cx = z.x
     val cy = z.y
@@ -817,6 +842,62 @@ internal fun DrawScope.drawElementBurst2D(b: ElementSpellBurst, time: Float) {
                 drawLine(SenjuInk.copy(alpha = 0.8f * fade), Offset(sx - w * 0.45f, sy - h * 0.2f), Offset(sx + w * 0.42f, sy - h * 0.44f), strokeWidth = 1.6f)
                 drawPath(spike, color = SenjuInk.copy(alpha = 0.92f * fade), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
             }
+            // Colossal golden-ochre Senju fist crashing down from above!
+            val fistDrop = (1f - progress * progress).coerceIn(0f, 1f)
+            val fistY = b.y - 18f - fistDrop * 120f
+            drawSenjuPalmStrike(b.x, fistY, 90f, size = 54f * (0.85f + fade * 0.25f), alpha = fade)
+        }
+        ElementBurstKind.WIND_VORTEX_BLAST -> {
+            val ringR = r * (0.28f + progress * 0.85f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF6EE7B7).copy(alpha = 0.42f * fade), Color(0xFF10B981).copy(alpha = 0.22f * fade), Color.Transparent),
+                    center = Offset(b.x, b.y), radius = ringR * 1.1f
+                ),
+                radius = ringR * 1.1f, center = Offset(b.x, b.y)
+            )
+            drawCircle(color = Color(0xFF2EE6A6).copy(alpha = 0.92f * fade), radius = ringR, center = Offset(b.x, b.y), style = Stroke(width = 14f * fade))
+            drawCircle(color = Color.White.copy(alpha = 0.90f * fade), radius = ringR * 0.92f, center = Offset(b.x, b.y), style = Stroke(width = 4.2f * fade))
+            for (i in 0 until 10) {
+                val a = (i / 10f) * (PI * 2f).toFloat() + progress * 1.4f
+                val x1 = b.x + cos(a) * ringR * 0.72f
+                val y1 = b.y + sin(a) * ringR * 0.72f
+                val x2 = b.x + cos(a) * ringR * 1.08f
+                val y2 = b.y + sin(a) * ringR * 1.08f
+                drawLine(Color(0xFFA7F3D0).copy(alpha = fade), Offset(x1, y1), Offset(x2, y2), strokeWidth = 3.5f * fade, cap = StrokeCap.Round)
+            }
+        }
+        ElementBurstKind.LOI_ELECTROCUTE -> {
+            val ringR = r * (0.25f + progress * 0.75f)
+            drawCircle(color = Color(0xFF67E8F9).copy(alpha = 0.85f * fade), radius = ringR, center = Offset(b.x, b.y), style = Stroke(width = 7f * fade))
+            drawCircle(color = Color(0xFFA855F7).copy(alpha = 0.72f * fade), radius = ringR * 0.72f, center = Offset(b.x, b.y), style = Stroke(width = 4.5f * fade))
+            for (i in 0 until 6) {
+                val a = (i / 6f) * (PI * 2f).toFloat() + b.seed * 0.6f
+                val xm = b.x + cos(a + 0.18f) * ringR * 0.56f
+                val ym = b.y + sin(a + 0.18f) * ringR * 0.56f
+                val x2 = b.x + cos(a) * ringR
+                val y2 = b.y + sin(a) * ringR
+                drawLine(Color(0xFF67E8F9).copy(alpha = fade), Offset(b.x, b.y), Offset(xm, ym), strokeWidth = 4f * fade, cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = fade), Offset(xm, ym), Offset(x2, y2), strokeWidth = 2.2f * fade, cap = StrokeCap.Round)
+            }
+        }
+        ElementBurstKind.LOI_OVERLOAD -> {
+            val blastR = r * (0.30f + progress * 0.82f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.75f * fade), Color(0xFFFF6E9C).copy(alpha = 0.55f * fade), Color(0xFFA855F7).copy(alpha = 0.25f * fade), Color.Transparent),
+                    center = Offset(b.x, b.y), radius = blastR * 1.15f
+                ),
+                radius = blastR * 1.15f, center = Offset(b.x, b.y)
+            )
+            drawCircle(color = Color(0xFFFF6E9C).copy(alpha = 0.92f * fade), radius = blastR, center = Offset(b.x, b.y), style = Stroke(width = 11f * fade))
+            drawCircle(color = FireGold.copy(alpha = 0.88f * fade), radius = blastR * 0.76f, center = Offset(b.x, b.y), style = Stroke(width = 5f * fade))
+        }
+        ElementBurstKind.LOI_CANCEL -> {
+            val puffR = r * (0.35f + progress * 0.65f)
+            drawCircle(color = Color(0xFF94A3B8).copy(alpha = 0.42f * fade), radius = puffR, center = Offset(b.x, b.y), style = Stroke(width = 4f * fade))
+            drawLine(Color(0xFFCBD5E1).copy(alpha = 0.7f * fade), Offset(b.x - 18f, b.y - 18f), Offset(b.x + 18f, b.y + 18f), strokeWidth = 3f * fade, cap = StrokeCap.Round)
+            drawLine(Color(0xFFCBD5E1).copy(alpha = 0.7f * fade), Offset(b.x + 18f, b.y - 18f), Offset(b.x - 18f, b.y + 18f), strokeWidth = 3f * fade, cap = StrokeCap.Round)
         }
     }
 }
@@ -1619,6 +1700,7 @@ private fun inferElementsFromName(name: String): Set<ElementType> = buildSet {
     if (name.contains("Phong") || name.contains("Bão") || name.contains("Sa") || name.contains("Lốc") || name.contains("Tro") || name.contains("Lôi")) add(ElementType.KIM)
     if (name.contains("Gai") || name.contains("Lâm") || name.contains("Diệp") || name.contains("Rễ") || name.contains("Đầm Lầy")) add(ElementType.MOC)
     if (name.contains("Sa") || name.contains("Bùn") || name.contains("Nham") || name.contains("Tro") || name.contains("Đầm Lầy") || name.contains("Than") || name.contains("Suối Lửa")) add(ElementType.THO)
+    if (name.contains("Lôi") || name.contains("Điện") || name.contains("Quá Tải")) add(ElementType.LOI)
 }
 
 // ── 6. Traveling Suction Tornado (Phong Long Quyển) ──────────────────────────
@@ -1632,27 +1714,35 @@ internal fun DrawScope.drawTornadoVortex2D(t: TornadoEntity, time: Float) {
     val cy = t.y
     val sz = t.visualScale
     val isFire = t.isFireSwirl
-    val spin = time * (if (isFire) 13.8f else 11.5f) + t.id * 1.7f
+    val isBolt = t.isLightningSwirl
+    val spin = time * (if (isFire || isBolt) 13.8f else 11.5f) + t.id * 1.7f
     val leanSign = if (t.vx >= 0f) 1f else -1f
     val baseTiltX = (t.vx * 0.14f).coerceIn(-38f, 38f) + sin(time * 9f + t.id) * 9f * sz
 
     val absCol = t.absorbedElement?.color
     val coreAqua = when {
         isFire -> Color(0xFFFF5900)
+        isBolt -> Color(0xFFA855F7)
         absCol != null -> lerp(Color(0xFF00E5FF), absCol, 0.45f)
         else -> Color(0xFF00E5FF)
     }
     val mintTop = when {
         isFire -> Color(0xFFFFCE26)
+        isBolt -> Color(0xFF67E8F9)
         absCol != null -> lerp(Color(0xFF4EFFC6), absCol, 0.38f)
         else -> Color(0xFF4EFFC6)
     }
     val deepCyan = when {
         isFire -> Color(0xFFC41804)
+        isBolt -> Color(0xFF581C87)
         absCol != null -> lerp(Color(0xFF0088CC), absCol, 0.50f)
         else -> Color(0xFF0088CC)
     }
-    val whiteGlow = if (isFire) Color(0xFFFFFCE0) else Color(0xFFEFFFFF)
+    val whiteGlow = when {
+        isFire -> Color(0xFFFFFCE0)
+        isBolt -> Color(0xFFF3E8FF)
+        else -> Color(0xFFEFFFFF)
+    }
 
     // 1. Ground suction pull-radius indicator & inward curved wind/fire streamlines
     val pullR = t.pullRadius * (0.85f + 0.15f * spawnScale)
@@ -3397,3 +3487,391 @@ internal fun DrawScope.drawHoaThanAura2D(player: PlayerState, time: Float) {
     drawLine(SenjuInk, Offset(px + 8f, headY), Offset(px + 2f, headY + 2.5f), strokeWidth = 1.6f)
     drawLine(SenjuInk, Offset(px - 3f, headY + 12f), Offset(px + 3f, headY + 12f), strokeWidth = 1.5f)
 }
+
+// ── 12. Mộc Great Tree, Phong Wind Vortex Dome, Lôi Charge & Lôi Dẫn Chains ──
+
+internal fun DrawScope.drawMocGreatTree2D(tree: MocGreatTreeEntity, enemies: List<EnemyEntity>, time: Float) {
+    val age = tree.maxLife - tree.life
+    val grow = (age / 0.38f).coerceIn(0f, 1f)
+    val fade = (tree.life / 0.55f).coerceIn(0f, 1f)
+    val cx = tree.x
+    val cy = tree.y
+
+    // Soft moss aura showing bind radius
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(FoliageBright.copy(alpha = 0.24f * fade), FoliageDark.copy(alpha = 0.12f * fade), Color.Transparent),
+            center = Offset(cx, cy), radius = tree.radius
+        ),
+        radius = tree.radius, center = Offset(cx, cy)
+    )
+    drawCircle(
+        color = FoliageBright.copy(alpha = 0.42f * fade),
+        radius = tree.radius, center = Offset(cx, cy),
+        style = Stroke(width = 3.0f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), phase = -time * 40f))
+    )
+
+    // Animated writhing vines reaching out from the colossal tree to every bound enemy!
+    for (enemyId in tree.boundEnemyIds) {
+        val e = enemies.firstOrNull { it.id == enemyId && it.hp > 0f } ?: continue
+        val mx = (cx + e.x) * 0.5f + sin(time * 7f + enemyId) * 20f
+        val my = (cy + e.y) * 0.5f - 18f + cos(time * 6f + enemyId) * 14f
+        val vine = Path().apply {
+            moveTo(cx, cy - 8f)
+            quadraticTo(mx, my, e.x, e.y - 6f)
+        }
+        drawPath(vine, color = BarkInk.copy(alpha = 0.85f * fade), style = Stroke(width = 11f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = FoliageMid.copy(alpha = 0.92f * fade), style = Stroke(width = 6.5f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = FoliageBright.copy(alpha = 0.78f * fade), style = Stroke(width = 2.5f * fade, cap = StrokeCap.Round))
+    }
+
+    // Grounded flared ancient roots
+    for (i in 0 until 5) {
+        val a = (i / 5f) * (PI * 2f).toFloat() + 0.3f
+        drawGnarledForestRoot(cx, cy + 6f, a, (68f + (i % 2) * 18f) * grow, 13f * fade, time + i, fade, charred = false)
+    }
+
+    // Towering ancient Mokuton trunk
+    val trunkH = 148f * grow
+    val trunkW = 34f * grow
+    val trunk = Path().apply {
+        moveTo(cx - trunkW * 1.15f, cy + 12f)
+        cubicTo(cx - trunkW * 0.72f, cy - trunkH * 0.35f, cx - trunkW * 0.85f, cy - trunkH * 0.75f, cx - trunkW * 0.48f, cy - trunkH)
+        lineTo(cx + trunkW * 0.48f, cy - trunkH)
+        cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
+        close()
+    }
+    drawPath(trunk, color = BarkMid.copy(alpha = fade))
+    drawPath(
+        Path().apply {
+            moveTo(cx + trunkW * 0.1f, cy - trunkH)
+            lineTo(cx + trunkW * 0.48f, cy - trunkH)
+            cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
+            lineTo(cx + trunkW * 0.12f, cy + 12f)
+            close()
+        },
+        color = BarkShadow.copy(alpha = 0.72f * fade)
+    )
+    // Bark ridge ink lines
+    for (r in -1..1) {
+        drawLine(
+            BarkOutline.copy(alpha = 0.7f * fade),
+            Offset(cx + r * trunkW * 0.38f, cy + 6f),
+            Offset(cx + r * trunkW * 0.22f, cy - trunkH * 0.85f),
+            strokeWidth = 2.2f
+        )
+    }
+    drawPath(trunk, color = BarkOutline.copy(alpha = fade), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+
+    // Lush multi-tiered dappled sunlit chartreuse canopy
+    val canopyY = cy - trunkH - 12f
+    val sway = sin(time * 2.4f + tree.id) * 5f
+    val clusters = listOf(
+        Triple(-56f, 12f, 52f),
+        Triple(54f, 14f, 50f),
+        Triple(-34f, -26f, 54f),
+        Triple(36f, -22f, 52f),
+        Triple(0f, -40f, 64f)
+    )
+    for ((ox, oy, rad) in clusters) {
+        val r = rad * grow
+        drawCircle(color = FoliageDark.copy(alpha = 0.94f * fade), radius = r, center = Offset(cx + ox + sway, canopyY + oy + 6f))
+        drawCircle(color = FoliageMid.copy(alpha = 0.95f * fade), radius = r * 0.88f, center = Offset(cx + ox + sway, canopyY + oy))
+        drawCircle(color = FoliageBright.copy(alpha = 0.86f * fade), radius = r * 0.58f, center = Offset(cx + ox - r * 0.16f + sway, canopyY + oy - r * 0.18f))
+    }
+    // Sacred lotus bloom accent atop canopy
+    drawMokutonLotus(cx + sway, canopyY - 28f, 22f * grow, openProgress = 1f, time = time, fade = fade, blazing = false)
+}
+
+internal fun DrawScope.drawWindVortexDome2D(player: PlayerState, time: Float) {
+    val px = player.x
+    val py = player.y
+    val r = player.windVortexRadius
+    val ratio = player.windVortexRatio
+
+    // Translucent emerald-cyan dome volume
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFF6EE7B7).copy(alpha = 0.16f + ratio * 0.12f), Color(0xFF10B981).copy(alpha = 0.30f + ratio * 0.16f), Color.Transparent),
+            center = Offset(px, py), radius = r * 1.06f
+        ),
+        radius = r * 1.06f, center = Offset(px, py)
+    )
+    // Rim ring where pulled enemies are pinned & controlled
+    drawCircle(
+        color = Color(0xFF34D399).copy(alpha = 0.88f),
+        radius = r * 0.84f, center = Offset(px, py),
+        style = Stroke(width = 5.5f + ratio * 3.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(28f, 14f), phase = -time * 240f))
+    )
+    // Outer spinning dome shell
+    drawCircle(
+        color = Color(0xFFA7F3D0).copy(alpha = 0.90f),
+        radius = r, center = Offset(px, py),
+        style = Stroke(width = 3.5f + ratio * 2.5f)
+    )
+    // Swirling orbital wind ribbons inside the dome
+    for (i in 0 until 3) {
+        val deg = (if (i % 2 == 0) 1f else -1f) * time * (190f + i * 45f) + i * 120f
+        val rx = r * (0.42f + i * 0.20f)
+        val ry = rx * 0.42f
+        rotate(degrees = deg, pivot = Offset(px, py)) {
+            drawArc(
+                color = Color(0xFFD1FAE5).copy(alpha = 0.72f),
+                startAngle = 0f, sweepAngle = 140f, useCenter = false,
+                topLeft = Offset(px - rx, py - ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke(width = 4.2f, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+internal fun DrawScope.drawLoiChargeVfx2D(player: PlayerState, time: Float) {
+    val px = player.x
+    val py = player.y - 10f
+    val ratio = player.loiChargeRatio
+    val r = 48f + ratio * 34f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFFA855F7).copy(alpha = 0.38f + ratio * 0.2f), Color(0xFF67E8F9).copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(px, py), radius = r * 1.4f
+        ),
+        radius = r * 1.4f, center = Offset(px, py)
+    )
+    for (i in 0 until 5) {
+        val a1 = time * 11f + i * 1.25f
+        val a2 = a1 + 0.9f
+        val x1 = px + cos(a1) * r
+        val y1 = py + sin(a1) * r * 0.75f
+        val xm = px + cos((a1 + a2) * 0.5f) * (r + 18f + sin(time * 28f + i) * 8f)
+        val ym = py + sin((a1 + a2) * 0.5f) * (r * 0.75f + 12f)
+        val x2 = px + cos(a2) * r
+        val y2 = py + sin(a2) * r * 0.75f
+        drawLine(Color(0xFFA855F7), Offset(x1, y1), Offset(xm, ym), strokeWidth = 4.2f, cap = StrokeCap.Round)
+        drawLine(Color.White, Offset(xm, ym), Offset(x2, y2), strokeWidth = 2.0f, cap = StrokeCap.Round)
+    }
+}
+
+internal fun DrawScope.drawLoiDanLinks2D(enemies: List<EnemyEntity>, time: Float) {
+    val grouped = enemies.filter { it.hp > 0f && it.loiDanTimer > 0f && it.loiDanGroupId != 0 }
+        .groupBy { it.loiDanGroupId }
+    for ((_, members) in grouped) {
+        if (members.size < 2) continue
+        for (i in 0 until members.size - 1) {
+            val a = members[i]
+            val b = members[i + 1]
+            val alpha = (minOf(a.loiDanTimer, b.loiDanTimer) / 1.2f).coerceIn(0.35f, 1f)
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len = hypot(dx, dy).coerceAtLeast(1f)
+            val nx = -dy / len
+            val ny = dx / len
+            val segs = 4
+            val path = Path().apply {
+                moveTo(a.x, a.y - 12f)
+                for (s in 1 until segs) {
+                    val f = s.toFloat() / segs
+                    val zig = sin(time * 32f + i * 3.1f + s * 4.7f) * 14f
+                    lineTo(a.x + dx * f + nx * zig, a.y - 12f + dy * f + ny * zig)
+                }
+                lineTo(b.x, b.y - 12f)
+            }
+            drawPath(path, color = Color(0xFFA855F7).copy(alpha = 0.85f * alpha), style = Stroke(width = 5.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, color = Color(0xFFE9D5FF).copy(alpha = 0.95f * alpha), style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+
+// ── 12. Mộc Great Tree, Phong Wind Vortex Dome, Lôi Charge & Lôi Dẫn Chains ──
+
+internal fun DrawScope.drawMocGreatTree2D(tree: MocGreatTreeEntity, enemies: List<EnemyEntity>, time: Float) {
+    val age = tree.maxLife - tree.life
+    val grow = (age / 0.38f).coerceIn(0f, 1f)
+    val fade = (tree.life / 0.55f).coerceIn(0f, 1f)
+    val cx = tree.x
+    val cy = tree.y
+
+    // Soft moss aura showing bind radius
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(FoliageBright.copy(alpha = 0.24f * fade), FoliageDark.copy(alpha = 0.12f * fade), Color.Transparent),
+            center = Offset(cx, cy), radius = tree.radius
+        ),
+        radius = tree.radius, center = Offset(cx, cy)
+    )
+    drawCircle(
+        color = FoliageBright.copy(alpha = 0.42f * fade),
+        radius = tree.radius, center = Offset(cx, cy),
+        style = Stroke(width = 3.0f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), phase = -time * 40f))
+    )
+
+    // Animated writhing vines reaching out from the colossal tree to every bound enemy!
+    for (enemyId in tree.boundEnemyIds) {
+        val e = enemies.firstOrNull { it.id == enemyId && it.hp > 0f } ?: continue
+        val mx = (cx + e.x) * 0.5f + sin(time * 7f + enemyId) * 20f
+        val my = (cy + e.y) * 0.5f - 18f + cos(time * 6f + enemyId) * 14f
+        val vine = Path().apply {
+            moveTo(cx, cy - 8f)
+            quadraticTo(mx, my, e.x, e.y - 6f)
+        }
+        drawPath(vine, color = BarkInk.copy(alpha = 0.85f * fade), style = Stroke(width = 11f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = FoliageMid.copy(alpha = 0.92f * fade), style = Stroke(width = 6.5f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = FoliageBright.copy(alpha = 0.78f * fade), style = Stroke(width = 2.5f * fade, cap = StrokeCap.Round))
+    }
+
+    // Grounded flared ancient roots
+    for (i in 0 until 5) {
+        val a = (i / 5f) * (PI * 2f).toFloat() + 0.3f
+        drawGnarledForestRoot(cx, cy + 6f, a, (68f + (i % 2) * 18f) * grow, 13f * fade, time + i, fade, charred = false)
+    }
+
+    // Towering ancient Mokuton trunk
+    val trunkH = 148f * grow
+    val trunkW = 34f * grow
+    val trunk = Path().apply {
+        moveTo(cx - trunkW * 1.15f, cy + 12f)
+        cubicTo(cx - trunkW * 0.72f, cy - trunkH * 0.35f, cx - trunkW * 0.85f, cy - trunkH * 0.75f, cx - trunkW * 0.48f, cy - trunkH)
+        lineTo(cx + trunkW * 0.48f, cy - trunkH)
+        cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
+        close()
+    }
+    drawPath(trunk, color = BarkMid.copy(alpha = fade))
+    drawPath(
+        Path().apply {
+            moveTo(cx + trunkW * 0.1f, cy - trunkH)
+            lineTo(cx + trunkW * 0.48f, cy - trunkH)
+            cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
+            lineTo(cx + trunkW * 0.12f, cy + 12f)
+            close()
+        },
+        color = BarkShadow.copy(alpha = 0.72f * fade)
+    )
+    // Bark ridge ink lines
+    for (r in -1..1) {
+        drawLine(
+            BarkInk.copy(alpha = 0.7f * fade),
+            Offset(cx + r * trunkW * 0.38f, cy + 6f),
+            Offset(cx + r * trunkW * 0.22f, cy - trunkH * 0.85f),
+            strokeWidth = 2.2f
+        )
+    }
+    drawPath(trunk, color = BarkInk.copy(alpha = fade), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+
+    // Lush multi-tiered dappled sunlit chartreuse canopy
+    val canopyY = cy - trunkH - 12f
+    val sway = sin(time * 2.4f + tree.id) * 5f
+    val clusters = listOf(
+        Triple(-56f, 12f, 52f),
+        Triple(54f, 14f, 50f),
+        Triple(-34f, -26f, 54f),
+        Triple(36f, -22f, 52f),
+        Triple(0f, -40f, 64f)
+    )
+    for ((ox, oy, rad) in clusters) {
+        val r = rad * grow
+        drawCircle(color = FoliageDark.copy(alpha = 0.94f * fade), radius = r, center = Offset(cx + ox + sway, canopyY + oy + 6f))
+        drawCircle(color = FoliageMid.copy(alpha = 0.95f * fade), radius = r * 0.88f, center = Offset(cx + ox + sway, canopyY + oy))
+        drawCircle(color = FoliageBright.copy(alpha = 0.86f * fade), radius = r * 0.58f, center = Offset(cx + ox - r * 0.16f + sway, canopyY + oy - r * 0.18f))
+    }
+    // Sacred lotus bloom accent atop canopy
+    drawMokutonLotus(cx + sway, canopyY - 28f, 22f * grow, openProgress = 1f, time = time, fade = fade, blazing = false)
+}
+
+internal fun DrawScope.drawWindVortexDome2D(player: PlayerState, time: Float) {
+    val px = player.x
+    val py = player.y
+    val r = player.windVortexRadius
+    val ratio = player.windVortexRatio
+
+    // Translucent emerald-cyan dome volume
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFF6EE7B7).copy(alpha = 0.16f + ratio * 0.12f), Color(0xFF10B981).copy(alpha = 0.30f + ratio * 0.16f), Color.Transparent),
+            center = Offset(px, py), radius = r * 1.06f
+        ),
+        radius = r * 1.06f, center = Offset(px, py)
+    )
+    // Rim ring where pulled enemies are pinned & controlled
+    drawCircle(
+        color = Color(0xFF34D399).copy(alpha = 0.88f),
+        radius = r * 0.84f, center = Offset(px, py),
+        style = Stroke(width = 5.5f + ratio * 3.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(28f, 14f), phase = -time * 240f))
+    )
+    // Outer spinning dome shell
+    drawCircle(
+        color = Color(0xFFA7F3D0).copy(alpha = 0.90f),
+        radius = r, center = Offset(px, py),
+        style = Stroke(width = 3.5f + ratio * 2.5f)
+    )
+    // Swirling orbital wind ribbons inside the dome
+    for (i in 0 until 3) {
+        val deg = (if (i % 2 == 0) 1f else -1f) * time * (190f + i * 45f) + i * 120f
+        val rx = r * (0.42f + i * 0.20f)
+        val ry = rx * 0.42f
+        rotate(degrees = deg, pivot = Offset(px, py)) {
+            drawArc(
+                color = Color(0xFFD1FAE5).copy(alpha = 0.72f),
+                startAngle = 0f, sweepAngle = 140f, useCenter = false,
+                topLeft = Offset(px - rx, py - ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke(width = 4.2f, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+internal fun DrawScope.drawLoiChargeVfx2D(player: PlayerState, time: Float) {
+    val px = player.x
+    val py = player.y - 10f
+    val ratio = player.loiChargeRatio
+    val r = 48f + ratio * 34f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFFA855F7).copy(alpha = 0.38f + ratio * 0.2f), Color(0xFF67E8F9).copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(px, py), radius = r * 1.4f
+        ),
+        radius = r * 1.4f, center = Offset(px, py)
+    )
+    for (i in 0 until 5) {
+        val a1 = time * 11f + i * 1.25f
+        val a2 = a1 + 0.9f
+        val x1 = px + cos(a1) * r
+        val y1 = py + sin(a1) * r * 0.75f
+        val xm = px + cos((a1 + a2) * 0.5f) * (r + 18f + sin(time * 28f + i) * 8f)
+        val ym = py + sin((a1 + a2) * 0.5f) * (r * 0.75f + 12f)
+        val x2 = px + cos(a2) * r
+        val y2 = py + sin(a2) * r * 0.75f
+        drawLine(Color(0xFFA855F7), Offset(x1, y1), Offset(xm, ym), strokeWidth = 4.2f, cap = StrokeCap.Round)
+        drawLine(Color.White, Offset(xm, ym), Offset(x2, y2), strokeWidth = 2.0f, cap = StrokeCap.Round)
+    }
+}
+
+internal fun DrawScope.drawLoiDanLinks2D(enemies: List<EnemyEntity>, time: Float) {
+    val grouped = enemies.filter { it.hp > 0f && it.loiDanTimer > 0f && it.loiDanGroupId != 0 }
+        .groupBy { it.loiDanGroupId }
+    for ((_, members) in grouped) {
+        if (members.size < 2) continue
+        for (i in 0 until members.size - 1) {
+            val a = members[i]
+            val b = members[i + 1]
+            val alpha = (minOf(a.loiDanTimer, b.loiDanTimer) / 1.2f).coerceIn(0.35f, 1f)
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len = hypot(dx, dy).coerceAtLeast(1f)
+            val nx = -dy / len
+            val ny = dx / len
+            val segs = 4
+            val path = Path().apply {
+                moveTo(a.x, a.y - 12f)
+                for (s in 1 until segs) {
+                    val f = s.toFloat() / segs
+                    val zig = sin(time * 32f + i * 3.1f + s * 4.7f) * 14f
+                    lineTo(a.x + dx * f + nx * zig, a.y - 12f + dy * f + ny * zig)
+                }
+                lineTo(b.x, b.y - 12f)
+            }
+            drawPath(path, color = Color(0xFFA855F7).copy(alpha = 0.85f * alpha), style = Stroke(width = 5.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, color = Color(0xFFE9D5FF).copy(alpha = 0.95f * alpha), style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+

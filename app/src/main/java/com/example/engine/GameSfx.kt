@@ -29,7 +29,10 @@ object GameSfx {
         THO_METEOR_CALL,
         THO_METEOR_HIT,
         THO_HOA_THAN_ON,
-        THO_SLAM
+        THO_SLAM,
+        WIND_VORTEX_BLAST,
+        LOI_DASH,
+        LOI_CHAIN
     }
 
     fun play(id: SfxId) {
@@ -77,6 +80,9 @@ object GameSfx {
         SfxId.THO_METEOR_HIT -> genNoiseSweep(durSec = 0.24f, f0 = 130f, f1 = 46f, noiseMix = 0.55f, vol = 0.36f)
         SfxId.THO_HOA_THAN_ON -> genChord(durSec = 0.42f, freqs = floatArrayOf(110f, 165f, 220f), vol = 0.36f)
         SfxId.THO_SLAM -> genNoiseSweep(durSec = 0.30f, f0 = 145f, f1 = 42f, noiseMix = 0.62f, vol = 0.42f)
+        SfxId.WIND_VORTEX_BLAST -> genNoiseSweep(durSec = 0.28f, f0 = 260f, f1 = 780f, noiseMix = 0.50f, vol = 0.38f)
+        SfxId.LOI_DASH -> genNoiseSweep(durSec = 0.14f, f0 = 980f, f1 = 260f, noiseMix = 0.42f, vol = 0.34f)
+        SfxId.LOI_CHAIN -> genNoiseSweep(durSec = 0.26f, f0 = 1280f, f1 = 340f, noiseMix = 0.52f, vol = 0.40f)
     }
 
     private fun genSweep(durSec: Float, f0: Float, f1: Float, vol: Float): ShortArray {

@@ -199,35 +199,44 @@ fun BattleScreen(
                     val isSlotUnlocked = slot < unlockedSlots
                     val skillId = if (isSlotUnlocked) progress.equippedSkills[slot] else null
                     val node = skillId?.let { GameCatalog.getSkillById(it) }
-                    val isHoldSkill = skillId == "elem_hoa" || skillId == "elem_kim_sphere" ||
-                        skillId == "elem_thuy" || skillId == "elem_moc" || skillId == "elem_tho"
+                    val isHoldSkill = skillId == "elem_hoa" || skillId == "elem_kim" || skillId == "elem_kim_sphere" ||
+                        skillId == "elem_thuy" || skillId == "elem_moc" || skillId == "elem_tho" || skillId == "elem_loi"
+                    val isThoGodForm = skillId == "elem_tho" && snapshot.player.isHoaThan
                     val isChan = (skillId == "elem_hoa" && snapshot.player.isBreathingFire) ||
+                        (skillId == "elem_kim" && snapshot.player.isWindVortexChanneling) ||
                         (skillId == "elem_kim_sphere" && snapshot.player.isChargingWindSphere) ||
                         (skillId == "elem_thuy" && snapshot.player.isWaterCharging) ||
                         (skillId == "elem_moc" && snapshot.player.isMocChanneling) ||
-                        (skillId == "elem_tho" && snapshot.player.isHoaThan)
+                        isThoGodForm ||
+                        (skillId == "elem_loi" && snapshot.player.isLoiCharging)
                     val chanLabel = when (skillId) {
                         "elem_moc" -> "TỤ RỄ"
-                        "elem_tho" -> "CƯỜNG HÓA"
+                        "elem_tho" -> "ĐẤM THẦN"
+                        "elem_kim" -> "VÒM GIÓ"
                         "elem_kim_sphere" -> "TỤ KHÍ"
                         "elem_thuy" -> "TỤ THỦY"
+                        "elem_loi" -> "TỤ LÔI"
                         else -> "PHUN!"
                     }
                     val chanProgress = when (skillId) {
                         "elem_moc" -> if (snapshot.player.isMocChanneling) snapshot.player.mocHoldRatio else null
+                        "elem_kim" -> if (snapshot.player.isWindVortexChanneling) snapshot.player.windVortexRatio else null
+                        "elem_loi" -> if (snapshot.player.isLoiCharging) snapshot.player.loiChargeRatio else null
                         "elem_tho" -> if (snapshot.player.isHoaThan) {
                             (snapshot.player.hoaThanTimer / snapshot.player.hoaThanMaxTimer.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
                         } else null
                         else -> null
                     }
+                    val cdRem = if (isThoGodForm) snapshot.player.hoaThanAttackCd else (snapshot.skillCooldowns[slot] ?: 0f)
+                    val cdMax = if (isThoGodForm) com.example.engine.SkillSystem.THO_EMPOWERED_COOLDOWN_SEC else (snapshot.skillMaxCooldowns[slot] ?: 4f)
 
                     IndependentSkillSlotButton(
                         slot = slot,
                         isSlotUnlocked = isSlotUnlocked,
                         node = node,
                         energy = snapshot.player.energy,
-                        cooldownRemaining = snapshot.skillCooldowns[slot] ?: 0f,
-                        cooldownMax = snapshot.skillMaxCooldowns[slot] ?: 4f,
+                        cooldownRemaining = cdRem,
+                        cooldownMax = cdMax,
                         isChanneling = isChan,
                         channelingLabel = chanLabel,
                         channelingProgress = chanProgress,
@@ -353,7 +362,7 @@ private fun IndependentSkillSlotButton(
             accentColor = skillColor(node),
             cooldownRemaining = cooldownRemaining,
             cooldownMax = cooldownMax,
-            enabled = energy >= node.energyCost,
+            enabled = isChanneling || energy >= node.energyCost,
             size = size,
             testTag = "btn_skill_slot_$slot",
             onCast = onCast,
@@ -373,6 +382,7 @@ private fun skillIcon(node: SkillNodeData): ImageVector = when (node.id) {
     "elem_kim_sphere" -> Icons.Filled.AutoAwesome
     "elem_moc", "elem_moc_giant" -> Icons.Filled.Forest
     "elem_tho", "elem_tho_titan" -> Icons.Filled.Landscape
+    "elem_loi" -> Icons.Filled.FlashOn
     "tech_shadow_clone" -> Icons.Filled.GroupAdd
     "tech_crimson_wave" -> Icons.Filled.FlashOn
     "tech_jade_guard" -> Icons.Filled.Shield

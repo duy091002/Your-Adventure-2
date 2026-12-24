@@ -262,7 +262,7 @@ fun ActionSkillButton(
                 },
                 modifier = Modifier.size(if (size >= 72.dp) 30.dp else 22.dp)
             )
-            if (label.isNotEmpty() && !onCooldown) {
+            if (label.isNotEmpty() && (!onCooldown || isChanneling)) {
                 Text(
                     text = if (isChanneling) channelingLabel else label,
                     style = MaterialTheme.typography.labelSmall,

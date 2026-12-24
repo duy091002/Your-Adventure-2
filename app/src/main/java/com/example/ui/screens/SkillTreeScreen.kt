@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,13 +45,13 @@ import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ElementSystem
@@ -85,11 +89,10 @@ import com.example.ui.theme.StormCyan
 import com.example.ui.theme.VoidNight
 
 /**
- * Màn Cây Kỹ Năng độc lập & cân bằng (bỏ S1/S2/S3/ULT):
- * - 3 nhánh: NGŨ HÀNH (5 chiêu chủ động), VÕ KỸ (Phân Thân Ảnh + 4 chiêu độc lập), NỘI TẠI.
- * - Mọi kỹ năng đã học đều gắn tự do vào bất kỳ ô nào trong 4 ô (mở dần từ Lv.2 → Lv.5).
- * - Tab PHẢN ỨNG hiển thị 10 phản ứng 2 hệ & 10 phản ứng 3 hệ tự nhiên khi phối hợp chiêu.
+ * Màn Cây Kỹ Năng tinh gọn: chỉ hiển thị BIỂU TƯỢNG + TÊN ngắn gọn.
+ * Chạm vào bất kỳ kỹ năng nào sẽ mở hộp thoại chi tiết (mô tả, năng lượng, hồi chiêu, nâng cấp & gắn ô 1–4).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SkillTreeScreen(
     progress: PlayerProgress,
@@ -102,9 +105,9 @@ fun SkillTreeScreen(
     BackHandler(onBack = onBack)
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Kỹ năng, 1 = Phản ứng
-    var selectedNodeId by remember { mutableStateOf(GameCatalog.skillNodes.first().id) }
+    var detailNodeId by remember { mutableStateOf<String?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
-    val selectedNode = GameCatalog.getSkillById(selectedNodeId) ?: GameCatalog.skillNodes.first()
+    val detailNode = detailNodeId?.let { GameCatalog.getSkillById(it) }
     val spentPoints = remember(progress.skillLevels) { progress.skillLevels.values.sum() }
 
     Column(
@@ -135,18 +138,18 @@ fun SkillTreeScreen(
                 FilterChip(
                     selected = activeTab == 1,
                     onClick = { activeTab = 1 },
-                    label = { Text("PHẢN ỨNG (10+10)", style = MaterialTheme.typography.labelLarge, fontSize = 11.sp) }
+                    label = { Text("PHẢN ỨNG", style = MaterialTheme.typography.labelLarge, fontSize = 11.sp) }
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Ô MỞ: ${progress.unlockedSkillSlots}/4",
+                    text = "Ô: ${progress.unlockedSkillSlots}/4",
                     style = MaterialTheme.typography.labelSmall,
                     color = StormCyan,
                     fontSize = 10.sp
                 )
                 Text(
-                    text = "ĐIỂM KN: ${progress.skillPoints}",
+                    text = "ĐIỂM: ${progress.skillPoints}",
                     style = MaterialTheme.typography.labelLarge,
                     color = JadeEnergy,
                     fontSize = 12.sp
@@ -155,11 +158,21 @@ fun SkillTreeScreen(
                     onClick = { showResetConfirm = true },
                     enabled = spentPoints > 0,
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.height(36.dp).testTag("reset_skills_button")
+                    modifier = Modifier.height(40.dp).testTag("reset_skills_button")
                 ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Reset điểm kỹ năng", modifier = Modifier.size(14.dp), tint = if (spentPoints > 0) CrimsonHp else MistGray.copy(alpha = 0.4f))
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = "Reset điểm kỹ năng",
+                        modifier = Modifier.size(14.dp),
+                        tint = if (spentPoints > 0) CrimsonHp else MistGray.copy(alpha = 0.4f)
+                    )
                     Spacer(Modifier.width(4.dp))
-                    Text("RESET ($spentPoints)", style = MaterialTheme.typography.labelSmall, color = if (spentPoints > 0) CrimsonHp else MistGray.copy(alpha = 0.4f), fontSize = 9.sp)
+                    Text(
+                        "RESET ($spentPoints)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (spentPoints > 0) CrimsonHp else MistGray.copy(alpha = 0.4f),
+                        fontSize = 9.sp
+                    )
                 }
             }
         }
@@ -169,7 +182,7 @@ fun SkillTreeScreen(
                 onDismissRequest = { showResetConfirm = false },
                 containerColor = PanelSlate,
                 title = { Text("Reset điểm kỹ năng?", color = IceWhite, fontWeight = FontWeight.Bold) },
-                text = { Text("Hoàn lại toàn bộ $spentPoints điểm kỹ năng đã dùng để bạn phân bổ lại hoặc đổi nhánh Bậc 2 hệ Thủy.", color = MistGray, fontSize = 12.sp) },
+                text = { Text("Hoàn lại toàn bộ $spentPoints điểm kỹ năng đã dùng để bạn phân bổ lại hoặc đổi nhánh Bậc 2.", color = MistGray, fontSize = 12.sp) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -189,73 +202,64 @@ fun SkillTreeScreen(
         if (activeTab == 1) {
             ReactionGuideTab()
         } else {
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Left: Clean 3-column independent skill catalog
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(Color(0xFF0B1222))
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(SkillBranch.ELEMENTAL, SkillBranch.TECHNIQUE, SkillBranch.PASSIVE).forEach { branch ->
-                        val nodes = remember(branch) { GameCatalog.skillNodes.filter { it.branch == branch } }
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(VoidNight.copy(alpha = 0.55f))
-                                .border(1.dp, PanelBorder.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B1222))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(listOf(SkillBranch.ELEMENTAL, SkillBranch.TECHNIQUE, SkillBranch.PASSIVE)) { branch ->
+                    val nodes = remember(branch) { GameCatalog.skillNodes.filter { it.branch == branch } }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(VoidNight.copy(alpha = 0.62f))
+                            .border(1.dp, PanelBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = branch.displayName.uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = branchHeaderColor(branch),
+                            fontSize = 11.sp
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            item {
-                                Text(
-                                    text = branch.displayName.uppercase(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = branchHeaderColor(branch),
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
-                            }
-                            items(nodes, key = { it.id }) { node ->
-                                SkillListItem(
+                            nodes.forEach { node ->
+                                CompactSkillTile(
                                     node = node,
                                     progress = progress,
-                                    selected = selectedNodeId == node.id,
-                                    onClick = { selectedNodeId = node.id }
+                                    onClick = { detailNodeId = node.id }
                                 )
                             }
                         }
                     }
                 }
-
-                // Right: Detail + Free 4-Slot Equipper
-                SkillDetailPanel(
-                    node = selectedNode,
-                    progress = progress,
-                    onUpgrade = { onUpgrade(selectedNode.id) },
-                    onEquip = { slot -> onEquip(selectedNode.id, slot) },
-                    onUnequip = onUnequip,
-                    modifier = Modifier
-                        .width(260.dp)
-                        .fillMaxHeight()
-                        .background(PanelSlate)
-                        .border(1.dp, PanelBorder)
-                        .padding(12.dp)
-                )
             }
         }
+    }
+
+    if (detailNode != null) {
+        SkillDetailDialog(
+            node = detailNode,
+            progress = progress,
+            onDismiss = { detailNodeId = null },
+            onUpgrade = { onUpgrade(detailNode.id) },
+            onEquip = { slot -> onEquip(detailNode.id, slot) },
+            onUnequip = onUnequip
+        )
     }
 }
 
 @Composable
-private fun SkillListItem(
+private fun CompactSkillTile(
     node: SkillNodeData,
     progress: PlayerProgress,
-    selected: Boolean,
     onClick: () -> Unit
 ) {
     val lvl = progress.skillLevels[node.id] ?: 0
@@ -265,87 +269,90 @@ private fun SkillListItem(
     val accent = nodeColor(node)
     val equippedSlot = progress.equippedSkills.entries.firstOrNull { it.value == node.id }?.key
 
-    Row(
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .width(86.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
-                    selected -> accent.copy(alpha = 0.24f)
                     conflict != null -> VoidNight.copy(alpha = 0.45f)
                     unlocked -> DeepSlate
                     else -> VoidNight.copy(alpha = 0.72f)
                 }
             )
             .border(
-                width = if (selected) 1.8.dp else 1.dp,
+                width = if (equippedSlot != null) 2.dp else 1.dp,
                 color = when {
-                    selected -> accent
+                    equippedSlot != null -> JadeEnergy
                     conflict != null -> CrimsonHp.copy(alpha = 0.35f)
-                    unlocked -> accent.copy(alpha = 0.55f)
-                    canUp -> EmberGold.copy(alpha = 0.7f)
+                    unlocked -> accent.copy(alpha = 0.7f)
+                    canUp -> EmberGold.copy(alpha = 0.75f)
                     else -> PanelBorder
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 8.dp)
             .testTag("skill_node_${node.id}"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = if (unlocked) 0.25f else 0.10f))
-                .border(1.dp, accent.copy(alpha = if (unlocked) 0.9f else 0.4f), CircleShape),
+            modifier = Modifier.size(44.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (conflict != null) Icons.Filled.Lock else nodeIcon(node),
-                contentDescription = node.name,
-                tint = when {
-                    conflict != null -> CrimsonHp.copy(alpha = 0.55f)
-                    unlocked || canUp -> accent
-                    else -> MistGray.copy(alpha = 0.45f)
-                },
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = node.name,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (conflict != null) MistGray.copy(alpha = 0.55f) else if (unlocked) IceWhite else MistGray,
-                fontSize = 10.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Lv.$lvl/${node.maxLevel}", style = MaterialTheme.typography.labelSmall, color = if (unlocked) accent else MistGray.copy(alpha = 0.65f), fontSize = 8.sp)
-                if (node.exclusiveGroup != null) {
-                    Text(
-                        if (conflict != null) "KHÓA" else "BẬC 2",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (conflict != null) CrimsonHp.copy(alpha = 0.7f) else EmberGold,
-                        fontSize = 7.sp
-                    )
-                }
-                if (equippedSlot != null) {
-                    Text("Ô ${equippedSlot + 1}", style = MaterialTheme.typography.labelSmall, color = JadeEnergy, fontSize = 8.sp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = if (unlocked) 0.28f else 0.10f))
+                    .border(1.4.dp, accent.copy(alpha = if (unlocked) 0.95f else 0.4f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (conflict != null) Icons.Filled.Lock else nodeIcon(node),
+                    contentDescription = node.name,
+                    tint = when {
+                        conflict != null -> CrimsonHp.copy(alpha = 0.55f)
+                        unlocked || canUp -> accent
+                        else -> MistGray.copy(alpha = 0.45f)
+                    },
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            if (equippedSlot != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(JadeEnergy),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("${equippedSlot + 1}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = VoidNight)
                 }
             }
         }
+        Text(
+            text = node.name,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (conflict != null) MistGray.copy(alpha = 0.5f) else if (unlocked) IceWhite else MistGray,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-private fun SkillDetailPanel(
+private fun SkillDetailDialog(
     node: SkillNodeData,
     progress: PlayerProgress,
+    onDismiss: () -> Unit,
     onUpgrade: () -> Unit,
     onEquip: (Int) -> Unit,
-    onUnequip: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    onUnequip: (Int) -> Unit
 ) {
     val curLvl = progress.skillLevels[node.id] ?: 0
     val unlocked = curLvl > 0
@@ -356,135 +363,133 @@ private fun SkillDetailPanel(
     val accent = nodeColor(node)
     val equippedSlot = progress.equippedSkills.entries.firstOrNull { it.value == node.id }?.key
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.SpaceBetween) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(node.branch.displayName.uppercase(), style = MaterialTheme.typography.labelSmall, color = accent, fontSize = 9.sp)
-                Text(
-                    when {
-                        node.exclusiveGroup != null -> "BẬC 2 • ẤN GIỮ"
-                        node.type == SkillType.ACTIVE -> "CHỦ ĐỘNG"
-                        else -> "NỘI TẠI"
-                    },
-                    style = MaterialTheme.typography.labelSmall, color = EmberGold, fontSize = 9.sp
-                )
-            }
-            Text(node.name, style = MaterialTheme.typography.headlineMedium, color = IceWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("Cấp hiện tại: $curLvl / ${node.maxLevel}", style = MaterialTheme.typography.labelLarge, color = if (unlocked) JadeEnergy else MistGray, fontSize = 12.sp)
-            Text(node.description, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 11.sp)
-
-            if (node.type == SkillType.ACTIVE || node.exclusiveGroup != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(VoidNight.copy(alpha = 0.65f)).padding(8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PanelSlate,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.24f))
+                        .border(1.4.dp, accent, CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Năng lượng: ${node.energyCost.toInt()}", style = MaterialTheme.typography.labelSmall, color = StormCyan, fontSize = 9.sp)
-                    Text("Hồi: ${node.cooldownSec}s", style = MaterialTheme.typography.labelSmall, color = EmberGold, fontSize = 9.sp)
+                    Icon(nodeIcon(node), contentDescription = node.name, tint = accent, modifier = Modifier.size(20.dp))
+                }
+                Column {
+                    Text(node.name, style = MaterialTheme.typography.titleMedium, color = IceWhite, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Lv.$curLvl / ${node.maxLevel} • ${
+                            when {
+                                node.exclusiveGroup != null -> "Bậc 2 • Ấn giữ"
+                                node.type == SkillType.ACTIVE -> "Chủ động"
+                                else -> "Nội tại"
+                            }
+                        }",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (unlocked) JadeEnergy else EmberGold,
+                        fontSize = 10.sp
+                    )
                 }
             }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(node.description, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 12.sp)
 
-            if (conflict != null) {
-                Text(
-                    text = "Đã chọn nhánh \"${conflict.name}\". Bấm RESET KN ở góc trên để đổi nhánh!",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CrimsonHp,
-                    fontSize = 9.sp
-                )
-            } else if (prereqMissing && prereqName != null) {
-                Text(
-                    text = "Cần học \"$prereqName\" trước để mở khóa nhánh Bậc 2 này.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EmberGold,
-                    fontSize = 9.sp
-                )
-            } else if (progress.unlockedSkillSlots == 0) {
-                Text(
-                    text = "Đạt Lv.2 để mở Ô Kỹ Năng đầu tiên & nhận 2 điểm KN!",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EmberGold,
-                    fontSize = 8.sp
-                )
-            }
-        }
+                if (node.type == SkillType.ACTIVE || node.exclusiveGroup != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(VoidNight.copy(alpha = 0.65f))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Năng lượng: ${node.energyCost.toInt()}", style = MaterialTheme.typography.labelSmall, color = StormCyan, fontSize = 10.sp)
+                        Text("Hồi chiêu: ${node.cooldownSec}s", style = MaterialTheme.typography.labelSmall, color = EmberGold, fontSize = 10.sp)
+                    }
+                }
 
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            if (node.type == SkillType.ACTIVE && unlocked) {
-                Text("GẮN TỰ DO VÀO Ô:", style = MaterialTheme.typography.labelSmall, color = StormCyan, fontSize = 8.sp)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (slot in 0..3) {
-                        val open = slot < progress.unlockedSkillSlots
-                        val isHere = equippedSlot == slot
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(
-                                    when {
-                                        isHere -> JadeEnergy.copy(alpha = 0.28f)
-                                        open -> VoidNight.copy(alpha = 0.72f)
-                                        else -> VoidNight.copy(alpha = 0.42f)
+                if (conflict != null) {
+                    Text("Đã chọn nhánh \"${conflict.name}\". Bấm RESET để đổi nhánh!", color = CrimsonHp, fontSize = 10.sp)
+                } else if (prereqMissing && prereqName != null) {
+                    Text("Cần học \"$prereqName\" trước để mở khóa.", color = EmberGold, fontSize = 10.sp)
+                }
+
+                if (node.type == SkillType.ACTIVE && unlocked) {
+                    Text("GẮN VÀO Ô:", style = MaterialTheme.typography.labelSmall, color = StormCyan, fontSize = 9.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (slot in 0..3) {
+                            val open = slot < progress.unlockedSkillSlots
+                            val isHere = equippedSlot == slot
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        when {
+                                            isHere -> JadeEnergy.copy(alpha = 0.28f)
+                                            open -> VoidNight.copy(alpha = 0.72f)
+                                            else -> VoidNight.copy(alpha = 0.42f)
+                                        }
+                                    )
+                                    .border(
+                                        width = if (isHere) 2.dp else 1.dp,
+                                        color = if (isHere) JadeEnergy else if (open) StormCyan.copy(alpha = 0.65f) else PanelBorder,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable(enabled = open) {
+                                        if (isHere) onUnequip(slot) else onEquip(slot)
                                     }
-                                )
-                                .border(
-                                    width = if (isHere) 2.dp else 1.dp,
-                                    color = if (isHere) JadeEnergy else if (open) StormCyan.copy(alpha = 0.6f) else PanelBorder,
-                                    shape = RoundedCornerShape(7.dp)
-                                )
-                                .clickable(enabled = open) {
-                                    if (isHere) onUnequip(slot) else onEquip(slot)
+                                    .testTag("equip_slot_$slot"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!open) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(Icons.Filled.Lock, contentDescription = null, tint = MistGray.copy(alpha = 0.45f), modifier = Modifier.size(12.dp))
+                                        Text("Lv.${slot + 2}", fontSize = 7.sp, color = MistGray.copy(alpha = 0.45f))
+                                    }
+                                } else if (isHere) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.Check, contentDescription = null, tint = JadeEnergy, modifier = Modifier.size(13.dp))
+                                        Text("${slot + 1}", fontSize = 10.sp, color = JadeEnergy, fontWeight = FontWeight.Bold)
+                                    }
+                                } else {
+                                    Text("Ô ${slot + 1}", fontSize = 10.sp, color = IceWhite)
                                 }
-                                .testTag("equip_slot_$slot"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!open) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Filled.Lock, contentDescription = null, tint = MistGray.copy(alpha = 0.45f), modifier = Modifier.size(12.dp))
-                                    Text("Lv.${slot + 2}", style = MaterialTheme.typography.labelSmall, color = MistGray.copy(alpha = 0.45f), fontSize = 6.sp)
-                                }
-                            } else if (isHere) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.Check, contentDescription = null, tint = JadeEnergy, modifier = Modifier.size(12.dp))
-                                    Text("${slot + 1}", style = MaterialTheme.typography.labelSmall, color = JadeEnergy, fontSize = 9.sp)
-                                }
-                            } else {
-                                Text("Ô ${slot + 1}", style = MaterialTheme.typography.labelSmall, color = IceWhite, fontSize = 9.sp)
                             }
                         }
                     }
                 }
-                if (equippedSlot != null) {
-                    OutlinedButton(
-                        onClick = { onUnequip(equippedSlot) },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth().height(38.dp)
-                    ) {
-                        Text("THÁO KHỎI Ô ${equippedSlot + 1}", style = MaterialTheme.typography.labelLarge, fontSize = 10.sp)
-                    }
-                }
             }
-
+        },
+        confirmButton = {
             Button(
                 onClick = onUpgrade,
                 enabled = canUpgrade,
-                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = StormCyan, contentColor = VoidNight),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("upgrade_skill_button")
+                modifier = Modifier.height(44.dp).testTag("upgrade_skill_button")
             ) {
                 Text(
                     when {
                         conflict != null -> "ĐÃ CHỌN NHÁNH KHÁC"
-                        prereqMissing -> "CẦN HỌC BẬC 1 TRƯỚC"
+                        prereqMissing -> "CẦN BẬC 1"
                         curLvl >= node.maxLevel -> "ĐÃ TỐI ĐA"
-                        unlocked -> "NÂNG CẤP (1 ĐIỂM)"
-                        else -> "HỌC KỸ NĂNG (1 ĐIỂM)"
+                        unlocked -> "NÂNG CẤP (1 Đ)"
+                        else -> "HỌC (1 Đ)"
                     },
-                    style = MaterialTheme.typography.labelLarge,
                     fontSize = 11.sp
                 )
             }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("ĐÓNG", color = MistGray) }
         }
-    }
+    )
 }
 
 @Composable
@@ -504,8 +509,8 @@ private fun ReactionGuideTab() {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item {
-                Text("10 PHẢN ỨNG 2 HỆ (PHỐI HỢP 2 CHIÊU NGŨ HÀNH)", style = MaterialTheme.typography.labelLarge, color = StormCyan, fontSize = 11.sp)
-                Text("Ví dụ: Phun Lửa + Phun Nước → Hơi Nước nổ đẩy lùi & mù.", style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp)
+                Text("PHẢN ỨNG 2 HỆ (ẤN DUY TRÌ 12S)", style = MaterialTheme.typography.labelLarge, color = StormCyan, fontSize = 11.sp)
+                Text("Bao gồm cả các phản ứng hệ Lôi mới!", style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp)
                 Spacer(Modifier.height(4.dp))
             }
             items(ElementSystem.allTwoReactions) { (combo, rx) ->
@@ -514,7 +519,16 @@ private fun ReactionGuideTab() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("$combo → ${rx.name}", style = MaterialTheme.typography.labelSmall, color = rx.color, fontSize = 9.sp)
-                    Text(rx.effectSummary, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp)
+                    Text(rx.effectSummary, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(VoidNight.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("MỘC+LÔI → Không phản ứng", style = MaterialTheme.typography.labelSmall, color = MistGray.copy(alpha = 0.7f), fontSize = 9.sp)
+                    Text("Không có hiệu ứng", style = MaterialTheme.typography.bodyMedium, color = MistGray.copy(alpha = 0.65f), fontSize = 10.sp)
                 }
             }
         }
@@ -530,7 +544,7 @@ private fun ReactionGuideTab() {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item {
-                Text("10 PHẢN ỨNG 3 HỆ (THÊM HỆ THỨ 3 TRONG 5.5S)", style = MaterialTheme.typography.labelLarge, color = EmberGold, fontSize = 11.sp)
+                Text("10 PHẢN ỨNG 3 HỆ (THÊM HỆ THỨ 3 TRONG 12S)", style = MaterialTheme.typography.labelLarge, color = EmberGold, fontSize = 11.sp)
                 Text("Kích hoạt tự nhiên khi dùng thêm chiêu hệ thứ 3 sau phản ứng 2 hệ!", style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp)
                 Spacer(Modifier.height(4.dp))
             }
@@ -540,7 +554,7 @@ private fun ReactionGuideTab() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("$combo → ${rx.name}", style = MaterialTheme.typography.labelSmall, color = rx.color, fontSize = 9.sp)
-                    Text(rx.effectSummary, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp)
+                    Text(rx.effectSummary, style = MaterialTheme.typography.bodyMedium, color = MistGray, fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -569,8 +583,9 @@ private fun nodeIcon(node: SkillNodeData): ImageVector = when (node.id) {
     "elem_thuy_rain" -> Icons.Filled.AcUnit
     "elem_kim" -> Icons.Filled.Bolt
     "elem_kim_sphere" -> Icons.Filled.AutoAwesome
-    "elem_moc" -> Icons.Filled.Forest
-    "elem_tho" -> Icons.Filled.Landscape
+    "elem_moc", "elem_moc_giant" -> Icons.Filled.Forest
+    "elem_tho", "elem_tho_titan" -> Icons.Filled.Landscape
+    "elem_loi" -> Icons.Filled.FlashOn
     "tech_shadow_clone" -> Icons.Filled.GroupAdd
     "tech_crimson_wave" -> Icons.Filled.FlashOn
     "tech_jade_guard" -> Icons.Filled.Shield

@@ -299,6 +299,14 @@ fun GameCanvas(
                     drawMocSummon2D(summon, snapshot.elapsedSec)
                 }
 
+                // 7b2. Mộc Great Trees (Cổ Thụ Trói — tự mọc dây leo trói địch)
+                snapshot.mocGreatTrees.forEach { tree ->
+                    if (tree.x < left - tree.radius - 120f || tree.x > left + viewW + tree.radius + 120f ||
+                        tree.y < top - tree.radius - 220f || tree.y > top + viewH + tree.radius + 120f
+                    ) return@forEach
+                    drawMocGreatTree2D(tree, snapshot.enemies, snapshot.elapsedSec)
+                }
+
                 // 7c. Thổ Falling Meteors (Thiên Thạch — Chibaku Tensei)
                 snapshot.meteors.forEach { meteor ->
                     if (meteor.targetX < left - meteor.radius - 220f || meteor.targetX > left + viewW + meteor.radius + 220f ||
@@ -306,6 +314,9 @@ fun GameCanvas(
                     ) return@forEach
                     drawMeteor2D(meteor, snapshot.elapsedSec)
                 }
+
+                // 7d. Lôi Dẫn Chain Links between linked enemies
+                drawLoiDanLinks2D(snapshot.enemies, snapshot.elapsedSec)
 
                 // 8. Visible Enemies + Kael sorted by Y
                 val visibleEnemies = snapshot.enemies
@@ -317,6 +328,7 @@ fun GameCanvas(
                     if (!playerDrawn && snapshot.player.y < e.y) {
                         if (snapshot.player.isHoaThan) drawHoaThanAura2D(snapshot.player, snapshot.elapsedSec)
                         if (snapshot.player.isMocChanneling) drawMocChannelVfx2D(snapshot.player, snapshot.elapsedSec)
+                        if (snapshot.player.isLoiCharging) drawLoiChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                         drawPlayerSprite(snapshot)
                         playerDrawn = true
                     }
@@ -332,12 +344,16 @@ fun GameCanvas(
                 if (!playerDrawn) {
                     if (snapshot.player.isHoaThan) drawHoaThanAura2D(snapshot.player, snapshot.elapsedSec)
                     if (snapshot.player.isMocChanneling) drawMocChannelVfx2D(snapshot.player, snapshot.elapsedSec)
+                    if (snapshot.player.isLoiCharging) drawLoiChargeVfx2D(snapshot.player, snapshot.elapsedSec)
                     drawPlayerSprite(snapshot)
                 }
 
-                // 8a. Channeled Flame Breath Cone, Wind Sphere Dome & Water Charge VFX
+                // 8a. Channeled Flame Breath Cone, Wind Sphere Dome, Wind Vortex Dome & Water Charge VFX
                 if (snapshot.player.isBreathingFire) {
                     drawFlameBreathCone2D(snapshot.player, snapshot.elapsedSec)
+                }
+                if (snapshot.player.isWindVortexChanneling) {
+                    drawWindVortexDome2D(snapshot.player, snapshot.elapsedSec)
                 }
                 if (snapshot.player.isChargingWindSphere) {
                     drawWindSphereCharge2D(snapshot.player, snapshot.elapsedSec)

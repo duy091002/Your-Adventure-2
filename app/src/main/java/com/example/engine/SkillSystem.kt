@@ -273,10 +273,20 @@ class SkillSystem {
         const val MOC_GIANT_MERGE_THRESHOLD = 10
         const val MOC_SMALL_SOFT_CAP = 50
         const val MOC_ROOT_RANGE_PX = 8f * METERS_TO_PX          // 8m = 400px
+        const val MOC_GREAT_TREE_RADIUS_PX = 260f
+        const val MOC_GREAT_TREE_DURATION_SEC = 6.0f
         const val MOC_POISON_DURATION_SEC = 5.0f
         const val MOC_POISON_MAX_HP_PCT_PER_SEC = 0.05f
 
-        // Hệ Thổ — Tap: Thiên Thạch / Hold–Release: Hóa Thần
+        // Hệ Phong — Hold–Release: Vòm Gió Hút
+        const val KIM_HOLD_THRESHOLD_SEC = 0.22f
+        const val KIM_VORTEX_COST = 24f
+        const val KIM_VORTEX_COOLDOWN = 6.5f
+        const val KIM_VORTEX_MIN_RADIUS_PX = 145f
+        const val KIM_VORTEX_MAX_RADIUS_PX = 325f
+        const val KIM_VORTEX_MAX_HOLD_SEC = 2.4f
+
+        // Hệ Thổ — Tap: Thiên Thạch / Hold: Hóa Thần 8s
         const val THO_TAP_COST = 10f
         const val THO_TAP_COOLDOWN = 4.0f
         const val THO_METEOR_RANGE_PX = 10f * METERS_TO_PX       // 10m = 500px
@@ -286,14 +296,25 @@ class SkillSystem {
         const val THO_METEOR_SLOW_SEC = 2.0f
 
         const val THO_HOLD_COST = 20f
+        const val THO_HOLD_THRESHOLD_SEC = 0.45f
         const val THO_HOLD_COOLDOWN = 12.0f
-        const val THO_HOA_THAN_MAX_SEC = 5.0f
+        const val THO_HOA_THAN_MAX_SEC = 8.0f
         const val THO_HOA_THAN_ARMOR_BONUS = 0.30f
         const val THO_HOA_THAN_MAX_HP_BONUS = 0.20f
-        const val THO_EMPOWERED_AOE_RADIUS_PX = 3f * METERS_TO_PX // 3m = 150px
-        const val THO_EMPOWERED_ATK_MULT = 0.80f
+        const val THO_EMPOWERED_AOE_RADIUS_PX = 220f
+        const val THO_EMPOWERED_ATK_MULT = 1.15f
         const val THO_EMPOWERED_KNOCKUP_SEC = 1.0f
-        const val THO_EMPOWERED_COOLDOWN_SEC = 1.0f
+        const val THO_EMPOWERED_COOLDOWN_SEC = 0.38f
+
+        // Hệ Lôi — Tap: Tốc Độ Tia Chớp / Hold–Release: Lôi Dẫn 6 Mục Tiêu
+        const val LOI_TAP_COST = 12f
+        const val LOI_TAP_COOLDOWN = 3.2f
+        const val LOI_HOLD_COST = 22f
+        const val LOI_HOLD_COOLDOWN = 7.5f
+        const val LOI_HOLD_THRESHOLD_SEC = 0.22f
+        const val LOI_DASH_DIST_PX = 205f
+        const val LOI_CHAIN_RANGE_PX = 520f
+        const val LOI_CHAIN_MAX_TARGETS = 6
 
         fun mocSummonCountForLevel(level: Int): Int = 1 + (level.coerceAtLeast(1) / 2)
 

@@ -43,6 +43,9 @@ class PlayerController {
             nx += player.dashDirX * dashSpeed * dt
             ny += player.dashDirY * dashSpeed * dt
             moving = true
+        } else if (player.isWindVortexChanneling) {
+            // Đang vận Vòm Gió Hút — nhân vật đứng yên
+            moving = false
         } else if (moveInput.length() > 0.08f) {
             val dir = moveInput.normalized()
             val strength = moveInput.length().coerceIn(0f, 1f)

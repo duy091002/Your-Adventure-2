@@ -68,10 +68,19 @@ data class PlayerState(
     val mocAimAngle: Float = 0f,
     val mocSummonSmallCount: Int = 0,
     val mocSummonGiantCount: Int = 0,
+    // Hệ Phong: Vòm Gió Hút (Hold–Release)
+    val isWindVortexChanneling: Boolean = false,
+    val windVortexHoldSec: Float = 0f,
+    val windVortexRatio: Float = 0f,
+    val windVortexRadius: Float = 145f,
+    // Hệ Lôi: Tụ Sét & Lướt / Tốc Biến
+    val isLoiCharging: Boolean = false,
+    val loiChargeSec: Float = 0f,
+    val loiChargeRatio: Float = 0f,
     // Hệ Thổ: Hóa Thần & Đánh Thường Cường Hóa
     val isHoaThan: Boolean = false,
     val hoaThanTimer: Float = 0f,
-    val hoaThanMaxTimer: Float = 5f,
+    val hoaThanMaxTimer: Float = 8f,
     val hoaThanAttackCd: Float = 0f,
     val hoaThanArmorBonus: Float = 0f
 )
@@ -151,6 +160,20 @@ data class MeteorSnapshot(
     val radius: Float
 )
 
+data class MocGreatTreeEntity(
+    val id: Int,
+    val x: Float,
+    val y: Float,
+    var life: Float,
+    val maxLife: Float,
+    val radius: Float,
+    val rootSec: Float,
+    val poisonSec: Float,
+    var sproutTimer: Float = 0f,
+    var animTime: Float = 0f,
+    var boundEnemyIds: List<Int> = emptyList()
+)
+
 data class EnemyEntity(
     val id: Int,
     val kind: EnemyKind,
@@ -190,6 +213,9 @@ data class EnemyEntity(
     var burningSpreadTickTimer: Float = 0f,
     var earthSlowTimer: Float = 0f,         // Thiên Thạch làm chậm 50% trong 2s
     val marks: MutableList<ElementType> = mutableListOf(),
+    var markTimer: Float = 0f,
+    var loiDanTimer: Float = 0f,
+    var loiDanGroupId: Int = 0,
     val chainElements: MutableSet<ElementType> = linkedSetOf(),
     var chainTimer: Float = 0f,
     var phase: Int = 1,
@@ -251,6 +277,7 @@ data class TornadoEntity(
     var dustTimer: Float = 0.05f,
     var absorbedElement: ElementType? = null,
     var isFireSwirl: Boolean = false,
+    var isLightningSwirl: Boolean = false,
     var visualScale: Float = 1.0f
 )
 
@@ -307,7 +334,11 @@ enum class ElementBurstKind {
     HOA_BOI_RE,
     MOC_MERGE,
     METEOR_IMPACT,
-    HOA_THAN_SLAM
+    HOA_THAN_SLAM,
+    WIND_VORTEX_BLAST,
+    LOI_OVERLOAD,
+    LOI_ELECTROCUTE,
+    LOI_CANCEL
 }
 
 data class ElementSpellBurst(
@@ -460,6 +491,7 @@ data class WorldRenderSnapshot(
     val player: PlayerState,
     val clones: List<ShadowCloneEntity>,
     val mocSummons: List<MocSummonSnapshot> = emptyList(),
+    val mocGreatTrees: List<MocGreatTreeEntity> = emptyList(),
     val meteors: List<MeteorSnapshot> = emptyList(),
     val playerLevel: Int,
     val playerXp: Int,

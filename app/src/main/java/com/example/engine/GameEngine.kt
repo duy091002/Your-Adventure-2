@@ -55,6 +55,7 @@ class GameEngine {
     private val activeEnemies = mutableListOf<EnemyEntity>()
     private val activeClones = mutableListOf<ShadowCloneEntity>()
     private val activeMocSummons = mutableListOf<MocSummonEntity>()
+    private val activeMocGreatTrees = mutableListOf<MocGreatTreeEntity>()
     private val activeMeteors = mutableListOf<MeteorEntity>()
     private val activeTelegraphs = mutableListOf<TelegraphZone>()
     private val activeSlashes = mutableListOf<SlashArc>()
@@ -122,6 +123,22 @@ class GameEngine {
     private var hoaThanHpBonusAdded = 0f
     private var hoaThanSlot: Int? = null
     private var nextMeteorId = 1
+    private var nextMocTreeId = 1
+    // Hệ Phong: Giữ–Thả Vòm Gió Hút
+    private var kimHoldSlot: Int? = null
+    private var kimHoldSec = 0f
+    private var kimVortexStarted = false
+    private var kimReleaseRequested = false
+    private var kimVortexTickTimer = 0f
+    private var kimSkillLevel = 1
+    // Hệ Lôi: Tốc Độ Tia Chớp (Ấn) / Tụ Sét & Lôi Dẫn (Giữ–Thả)
+    private var loiHoldSlot: Int? = null
+    private var loiHoldSec = 0f
+    private var loiChargeStarted = false
+    private var loiReleaseRequested = false
+    private var loiSkillLevel = 1
+    private var nextLoiDanGroupId = 1
+    private var propagatingLoiDan = false
 
     private val campRespawnTimers = mutableMapOf<String, Float>()
     private val triggerCooldowns = mutableMapOf<String, Float>()
@@ -180,6 +197,7 @@ class GameEngine {
         clearPools()
         activeEnemies.clear()
         activeClones.clear()
+        activeMocGreatTrees.clear()
         activeTelegraphs.clear()
         activeSlashes.clear()
         activeThrustBeams.clear()
@@ -230,6 +248,16 @@ class GameEngine {
         hoaThanAttackCd = 0f
         hoaThanHpBonusAdded = 0f
         hoaThanSlot = null
+        kimHoldSlot = null
+        kimHoldSec = 0f
+        kimVortexStarted = false
+        kimReleaseRequested = false
+        kimVortexTickTimer = 0f
+        loiHoldSlot = null
+        loiHoldSec = 0f
+        loiChargeStarted = false
+        loiReleaseRequested = false
+        propagatingLoiDan = false
         campRespawnTimers.clear()
         triggerCooldowns.clear()
         activeTriggerIds.clear()
@@ -293,6 +321,7 @@ class GameEngine {
         activeTsunamiWaves.clear()
         activeRainZones.clear()
         activeClones.clear()
+        activeMocGreatTrees.clear()
         clearMocAndThoPools()
         activeThrustBeams.clear()
         activeProjectiles.forEach { it.active = false; it.hitIds.clear(); projectilePool.release(it) }
@@ -313,6 +342,8 @@ class GameEngine {
             isChargingWindSphere = false, windSphereChargeSec = 0f, windSphereChargeRatio = 0f,
             isWaterCharging = false, waterChargeMode = 0, waterChargeSec = 0f, waterChargeRatio = 0f,
             isMocChanneling = false, mocHoldSec = 0f, mocHoldRatio = 0f, mocSummonSmallCount = 0, mocSummonGiantCount = 0,
+            isWindVortexChanneling = false, windVortexHoldSec = 0f, windVortexRatio = 0f, windVortexRadius = SkillSystem.KIM_VORTEX_MIN_RADIUS_PX,
+            isLoiCharging = false, loiChargeSec = 0f, loiChargeRatio = 0f,
             isHoaThan = false, hoaThanTimer = 0f, hoaThanAttackCd = 0f, hoaThanArmorBonus = 0f
         )
         chargeTierReached = 0
@@ -342,6 +373,16 @@ class GameEngine {
         hoaThanAttackCd = 0f
         hoaThanHpBonusAdded = 0f
         hoaThanSlot = null
+        kimHoldSlot = null
+        kimHoldSec = 0f
+        kimVortexStarted = false
+        kimReleaseRequested = false
+        kimVortexTickTimer = 0f
+        loiHoldSlot = null
+        loiHoldSec = 0f
+        loiChargeStarted = false
+        loiReleaseRequested = false
+        propagatingLoiDan = false
         cameraX = player.x; cameraY = player.y
         phase = GamePhase.EXPLORING
         showBanner("ĐÃ HỒI SINH TẠI ${sp.name.uppercase()}", 2.2f)
@@ -834,12 +875,20 @@ class GameEngine {
             startWaterSkill(slot)
             return
         }
+        if (equippedId == "elem_kim") {
+            startKimSkill(slot)
+            return
+        }
         if (equippedId == "elem_moc") {
             startMocSkill(slot)
             return
         }
         if (equippedId == "elem_tho") {
             startThoSkill(slot)
+            return
+        }
+        if (equippedId == "elem_loi") {
+            startLoiSkill(slot)
             return
         }
         val aim = resolveAimDirection()
@@ -978,6 +1027,12 @@ class GameEngine {
         }
         if (thoHoldSlot == slot) {
             thoReleaseRequested = true
+        }
+        if (kimHoldSlot == slot) {
+            kimReleaseRequested = true
+        }
+        if (loiHoldSlot == slot) {
+            loiReleaseRequested = true
         }
     }
 
@@ -1901,7 +1956,7 @@ class GameEngine {
         val rootSec = SkillSystem.mocRootDurationForLevel(mocSkillLevel)
         skillSystem.setCooldown(slot, SkillSystem.MOC_HOLD_COOLDOWN * cdrMult)
 
-        // Aim toward nearest enemy within 8m (400px), else use resolveAimDirection()
+        // Triệu hồi Cổ Thụ Khổng Lồ gần kẻ địch nhất trong 8m (hoặc phía trước hướng ngắm)
         val nearestInRange = activeEnemies
             .filter { it.hp > 0f && hypot(it.x - player.x, it.y - player.y) <= SkillSystem.MOC_ROOT_RANGE_PX }
             .minByOrNull { hypot(it.x - player.x, it.y - player.y) }
@@ -1910,46 +1965,82 @@ class GameEngine {
         } else {
             resolveAimDirection()
         }
-        val angle = atan2(aim.y, aim.x)
+        val tx = (nearestInRange?.x ?: (player.x + aim.x * 165f)).coerceIn(90f, worldWidth - 90f)
+        val ty = (nearestInRange?.y ?: (player.y + aim.y * 165f)).coerceIn(110f, worldHeight - 90f)
+
         player = player.copy(
             energy = (player.energy - SkillSystem.MOC_HOLD_COST).coerceAtLeast(0f),
             facingX = aim.x,
             facingY = aim.y,
-            attackTimer = 0.30f
+            attackTimer = 0.32f
         )
 
-        val projSpeed = 620f
-        val projLife = (SkillSystem.MOC_ROOT_RANGE_PX + 50f) / projSpeed
-        spawnProjectile(
-            fromPlayer = true,
-            x = player.x + aim.x * 26f,
-            y = player.y + aim.y * 26f,
-            vx = aim.x * projSpeed,
-            vy = aim.y * projSpeed,
-            radius = 20f,
-            damage = currentStats.attack * 0.45f,
-            life = projLife,
-            color = ElementType.MOC.color,
-            pierce = false,
-            isCrescent = false,
-            stunSec = 0f,
-            knockback = 0f,
-            slowSec = 0f,
-            blindSec = 0f,
-            element = ElementType.MOC
+        if (activeMocGreatTrees.size >= 3) activeMocGreatTrees.removeAt(0)
+        val tree = MocGreatTreeEntity(
+            id = nextMocTreeId++,
+            x = tx,
+            y = ty,
+            life = SkillSystem.MOC_GREAT_TREE_DURATION_SEC,
+            maxLife = SkillSystem.MOC_GREAT_TREE_DURATION_SEC,
+            radius = SkillSystem.MOC_GREAT_TREE_RADIUS_PX,
+            rootSec = rootSec,
+            poisonSec = SkillSystem.MOC_POISON_DURATION_SEC,
+            sproutTimer = 0f
         )
-        // Mark the newly obtained pooled projectile as a Root Snare shot
-        activeProjectiles.lastOrNull()?.let { p ->
-            p.isRootSnare = true
-            p.rootBindSec = rootSec
-            p.poisonDurationSec = SkillSystem.MOC_POISON_DURATION_SEC
-        }
+        activeMocGreatTrees.add(tree)
+        // Sprout binding vines immediately on cast
+        applyGreatTreeBindPulse(tree, isInitial = true)
 
-        spawnSpellBurst(ElementBurstKind.VINE_SNARE, player.x + aim.x * 46f, player.y + aim.y * 46f, angle, 96f, ElementType.MOC.color, JadeEnergy, 0.44f)
-        burstParticles(player.x + aim.x * 30f, player.y + aim.y * 30f, 18, ElementType.MOC.color, 210f)
-        spawnDamageNumber(player.x, player.y - 50f, "RỄ TRÓI! (${String.format("%.1f", rootSec)}s)", ElementType.MOC.color, true)
-        shakeIntensity = maxOf(shakeIntensity, 4.5f)
+        spawnSpellBurst(ElementBurstKind.VINE_SNARE, tx, ty, 0f, tree.radius * 0.78f, ElementType.MOC.color, JadeEnergy, 0.78f)
+        spawnImpactRing(tx, ty, tree.radius, ElementType.MOC.color, 0.44f, withSpikes = true)
+        spawnGroundCrack(tx, ty + 8f, 128f, ElementType.MOC.color, 2.8f)
+        burstParticles(tx, ty, 28, ElementType.MOC.color, 240f)
+        spawnDamageNumber(tx, ty - 110f, "★ CỔ THỤ TRÓI! (${String.format("%.1f", rootSec)}s)", ElementType.MOC.color, true)
+        shakeIntensity = maxOf(shakeIntensity, 6.8f)
         GameSfx.play(GameSfx.SfxId.MOC_ROOT_CAST)
+    }
+
+    private fun applyGreatTreeBindPulse(tree: MocGreatTreeEntity, isInitial: Boolean) {
+        val boundIds = mutableListOf<Int>()
+        for (e in activeEnemies) {
+            if (e.hp <= 0f) continue
+            if (hypot(e.x - tree.x, e.y - tree.y) <= tree.radius + e.radius) {
+                boundIds.add(e.id)
+                val wasBound = e.rootBindTimer > 0.25f
+                e.rootBindTimer = maxOf(e.rootBindTimer, tree.rootSec)
+                e.poisonDotTimer = maxOf(e.poisonDotTimer, tree.poisonSec)
+                if (e.poisonTickTimer <= 0f) e.poisonTickTimer = 1.0f
+                if (isInitial || !wasBound) {
+                    spawnDamageNumber(e.x, e.y - e.radius - 22f, "BỊ TRÓI BỞI RỄ!", ElementType.MOC.color, true)
+                    burstParticles(e.x, e.y, 8, ElementType.MOC.color, 130f)
+                    if (e.hp > 0f) applyElementMark(e, ElementType.MOC)
+                }
+            }
+        }
+        tree.boundEnemyIds = boundIds
+    }
+
+    private fun updateMocGreatTrees(dt: Float) {
+        val iter = activeMocGreatTrees.iterator()
+        while (iter.hasNext()) {
+            val tree = iter.next()
+            tree.life -= dt
+            tree.animTime += dt
+            if (tree.life <= 0f) {
+                burstParticles(tree.x, tree.y - 36f, 20, ElementType.MOC.color, 190f)
+                iter.remove()
+                continue
+            }
+            tree.sproutTimer -= dt
+            if (tree.sproutTimer <= 0f) {
+                tree.sproutTimer = 0.65f
+                applyGreatTreeBindPulse(tree, isInitial = false)
+            } else {
+                tree.boundEnemyIds = tree.boundEnemyIds.filter { id ->
+                    activeEnemies.any { it.id == id && it.hp > 0f && hypot(it.x - tree.x, it.y - tree.y) <= tree.radius + 70f }
+                }
+            }
+        }
     }
 
     private fun spawnMocSummons(count: Int) {
@@ -2170,7 +2261,11 @@ class GameEngine {
 
     private fun startThoSkill(slot: Int) {
         if (slot < 0 || slot >= currentProgress.unlockedSkillSlots) return
-        if (hoaThanActive) return
+        // Trong khi Hóa Thần: nút Thổ chuyển thành Đấm Thần (CD bằng đánh thường)
+        if (hoaThanActive) {
+            executeHoaThanSlam()
+            return
+        }
         if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
         if (player.energy < SkillSystem.THO_TAP_COST) {
             spawnDamageNumber(player.x, player.y - 42f, "THIẾU NĂNG LƯỢNG", CrimsonHp, false)
@@ -2194,12 +2289,13 @@ class GameEngine {
         val slot = thoHoldSlot
         if (slot != null) {
             thoHoldSec += dt
-            if (!hoaThanActive && thoHoldSec >= 0.22f) {
+            if (!hoaThanActive && thoHoldSec >= SkillSystem.THO_HOLD_THRESHOLD_SEC) {
                 enterHoaThan(slot)
             }
             if (thoReleaseRequested) {
                 if (hoaThanActive) {
-                    exitHoaThan(applyCooldown = true)
+                    // Giữ đủ lâu đã Hóa Thần -> thả nút KHÔNG tắt Hóa Thần (duy trì đủ 8s!)
+                    stopThoSkill()
                 } else {
                     stopThoSkill()
                     castThoMeteors(slot)
@@ -2425,6 +2521,444 @@ class GameEngine {
         }
     }
 
+    // ════════════════════════════════════════════════════════════════════════
+    // HỆ PHONG (elem_kim) — TAP: LỐC XOÁY / HOLD–RELEASE: VÒM GIÓ HÚT & ĐẨY VĂNG
+    // ════════════════════════════════════════════════════════════════════════
+
+    private fun startKimSkill(slot: Int) {
+        if (slot < 0 || slot >= currentProgress.unlockedSkillSlots) return
+        if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
+        if (player.energy < 22f) {
+            spawnDamageNumber(player.x, player.y - 42f, "THIẾU NĂNG LƯỢNG", CrimsonHp, false)
+            return
+        }
+        kimHoldSlot = slot
+        kimHoldSec = 0f
+        kimVortexStarted = false
+        kimReleaseRequested = false
+        kimVortexTickTimer = 0f
+        kimSkillLevel = (currentProgress.skillLevels["elem_kim"] ?: 1).coerceAtLeast(1)
+    }
+
+    private fun stopKimSkill() {
+        kimHoldSlot = null
+        kimHoldSec = 0f
+        kimVortexStarted = false
+        kimReleaseRequested = false
+        kimVortexTickTimer = 0f
+        if (player.isWindVortexChanneling) {
+            player = player.copy(
+                isWindVortexChanneling = false,
+                windVortexHoldSec = 0f,
+                windVortexRatio = 0f,
+                windVortexRadius = SkillSystem.KIM_VORTEX_MIN_RADIUS_PX
+            )
+        }
+    }
+
+    private fun updateKimSkill(dt: Float) {
+        val slot = kimHoldSlot ?: return
+        if (currentProgress.equippedSkills[slot] != "elem_kim" || phase == GamePhase.DEFEAT) {
+            stopKimSkill()
+            return
+        }
+        kimHoldSec += dt
+
+        if (!kimVortexStarted && kimHoldSec >= SkillSystem.KIM_HOLD_THRESHOLD_SEC) {
+            kimVortexStarted = true
+            kimVortexTickTimer = 0.14f
+            spawnImpactRing(player.x, player.y, SkillSystem.KIM_VORTEX_MIN_RADIUS_PX, Color(0xFF2EE6A6), 0.28f, withSpikes = false)
+            burstParticles(player.x, player.y, 14, Color(0xFF34D399), 170f)
+            shakeIntensity = maxOf(shakeIntensity, 3.6f)
+        }
+
+        if (kimVortexStarted) {
+            val holdDur = (kimHoldSec - SkillSystem.KIM_HOLD_THRESHOLD_SEC).coerceAtLeast(0f)
+            val ratio = (holdDur / SkillSystem.KIM_VORTEX_MAX_HOLD_SEC).coerceIn(0f, 1f)
+            val domeRadius = SkillSystem.KIM_VORTEX_MIN_RADIUS_PX +
+                (SkillSystem.KIM_VORTEX_MAX_RADIUS_PX - SkillSystem.KIM_VORTEX_MIN_RADIUS_PX) * ratio
+            val rimRadius = domeRadius * 0.84f
+
+            player = player.copy(
+                isWindVortexChanneling = true,
+                windVortexHoldSec = holdDur,
+                windVortexRatio = ratio,
+                windVortexRadius = domeRadius,
+                attackTimer = 0.14f
+            )
+
+            // Hút kẻ địch xung quanh vào và giữ chúng bị khống chế ở RÌA VÒM GIÓ
+            for (e in activeEnemies) {
+                if (e.hp <= 0f) continue
+                val dx = e.x - player.x
+                val dy = e.y - player.y
+                val dist = hypot(dx, dy).coerceAtLeast(1f)
+                val outerPull = domeRadius + 185f
+                if (dist <= outerPull + e.radius) {
+                    val nx = dx / dist
+                    val ny = dy / dist
+                    val tx = -ny
+                    val ty = nx
+                    val resist = when {
+                        e.kind == EnemyKind.BOSS -> 0.28f
+                        e.isElite -> 0.65f
+                        else -> 1.0f
+                    }
+                    // Kéo về đúng rìa vòng (rimRadius) và xoay quanh rìa
+                    val radialDelta = rimRadius - dist
+                    val radialSpeed = (radialDelta * 5.2f).coerceIn(-460f, 240f) * resist
+                    val swirlSpeed = (165f + ratio * 95f) * resist
+                    e.x = (e.x + (nx * radialSpeed + tx * swirlSpeed) * dt).coerceIn(70f, worldWidth - 70f)
+                    e.y = (e.y + (ny * radialSpeed + ty * swirlSpeed) * dt).coerceIn(80f, worldHeight - 70f)
+                    if (dist <= domeRadius + 40f && e.kind != EnemyKind.BOSS) {
+                        e.slowTimer = maxOf(e.slowTimer, 0.35f)
+                        e.stunTimer = maxOf(e.stunTimer, 0.18f)
+                    }
+                }
+            }
+
+            kimVortexTickTimer -= dt
+            if (kimVortexTickTimer <= 0f) {
+                kimVortexTickTimer = 0.32f
+                val power = SkillTreeManager.getSkillPower(currentProgress, "elem_kim")
+                val tickDmg = currentStats.attack * power * (0.14f + ratio * 0.12f)
+                for (e in activeEnemies) {
+                    if (e.hp <= 0f) continue
+                    if (hypot(e.x - player.x, e.y - player.y) <= domeRadius + 38f + e.radius) {
+                        damageEnemy(e, tickDmg, Color(0xFF34D399), knockback = 0f, stunSec = 0f, element = ElementType.KIM)
+                    }
+                }
+                burstParticles(
+                    player.x + (Random.nextFloat() - 0.5f) * domeRadius * 0.8f,
+                    player.y + (Random.nextFloat() - 0.5f) * domeRadius * 0.55f,
+                    3, Color(0xFF6EE7B7), 120f
+                )
+            }
+        }
+
+        if (kimReleaseRequested) {
+            val wasVortex = kimVortexStarted
+            val ratio = player.windVortexRatio
+            val domeRadius = player.windVortexRadius
+            stopKimSkill()
+            if (wasVortex) {
+                releaseWindVortexBlast(slot, ratio, domeRadius)
+            } else {
+                castKimTapTornado(slot)
+            }
+        }
+    }
+
+    private fun castKimTapTornado(slot: Int) {
+        if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
+        if (player.energy < 22f) return
+        val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)
+        val power = SkillTreeManager.getSkillPower(currentProgress, "elem_kim")
+        val aim = resolveAimDirection()
+        val angle = atan2(aim.y, aim.x)
+        skillSystem.setCooldown(slot, 4.6f * cdrMult)
+        player = player.copy(
+            energy = (player.energy - 22f).coerceAtLeast(0f),
+            facingX = aim.x, facingY = aim.y, attackTimer = 0.28f
+        )
+        val startX = player.x + aim.x * 58f
+        val startY = player.y + aim.y * 58f
+        val duration = 3.2f + (kimSkillLevel - 1) * 0.25f
+        if (activeTornadoes.size >= 4) activeTornadoes.removeAt(0)
+        activeTornadoes.add(
+            TornadoEntity(
+                id = nextTornadoId++,
+                x = startX, y = startY,
+                vx = aim.x * 235f, vy = aim.y * 235f,
+                radius = 92f, pullRadius = 238f,
+                tickDamage = currentStats.attack * power * 0.34f,
+                life = duration, maxLife = duration
+            )
+        )
+        activeSlashes.add(SlashArc(player.x, player.y, angle, 108f, ElementType.KIM.color, 0.28f, 0.28f))
+        spawnSpellBurst(ElementBurstKind.WIND_SWIRL, startX, startY, angle, 148f, Color(0xFF4EFFD6), IceWhite, 0.50f)
+        spawnImpactRing(player.x + aim.x * 48f, player.y + aim.y * 48f, 134f, ElementType.KIM.color, 0.34f, withSpikes = false)
+        burstParticles(startX, startY, 20, ElementType.KIM.color, 240f)
+        triggerSpeedlines(0.46f)
+        shakeIntensity = maxOf(shakeIntensity, 6.5f)
+    }
+
+    private fun releaseWindVortexBlast(slot: Int, ratio: Float, domeRadius: Float) {
+        val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)
+        val power = SkillTreeManager.getSkillPower(currentProgress, "elem_kim")
+        skillSystem.setCooldown(slot, SkillSystem.KIM_VORTEX_COOLDOWN * cdrMult)
+        player = player.copy(
+            energy = (player.energy - SkillSystem.KIM_VORTEX_COST).coerceAtLeast(0f),
+            attackTimer = 0.34f
+        )
+
+        val blastRadius = domeRadius + 85f
+        val blastDmg = currentStats.attack * power * (1.15f + ratio * 1.45f)
+        val kbDist = 215f + ratio * 190f
+        val launchVel = 560f + ratio * 240f
+
+        for (e in activeEnemies) {
+            if (e.hp <= 0f) continue
+            val dx = e.x - player.x
+            val dy = e.y - player.y
+            val dist = hypot(dx, dy)
+            if (dist <= blastRadius + e.radius) {
+                val resist = when {
+                    e.kind == EnemyKind.BOSS -> 0.32f
+                    e.isElite -> 0.72f
+                    else -> 1.0f
+                }
+                val dir = if (dist > 1f) Vec2(dx / dist, dy / dist) else Vec2(1f, 0f)
+                damageEnemy(e, blastDmg, Color(0xFF34D399), knockback = kbDist * 0.45f, stunSec = (0.65f + ratio * 0.55f) * resist, element = ElementType.KIM)
+                if (e.hp > 0f) {
+                    e.x = (e.x + dir.x * kbDist * 0.65f * resist).coerceIn(70f, worldWidth - 70f)
+                    e.y = (e.y + dir.y * kbDist * 0.65f * resist).coerceIn(80f, worldHeight - 70f)
+                    e.airVelY = maxOf(e.airVelY, launchVel * resist)
+                    e.airHeight = maxOf(e.airHeight, 2f)
+                }
+            }
+        }
+
+        spawnSpellBurst(ElementBurstKind.WIND_VORTEX_BLAST, player.x, player.y, 0f, blastRadius, Color(0xFF2EE6A6), IceWhite, 0.66f)
+        spawnImpactRing(player.x, player.y, blastRadius, Color(0xFF34D399), 0.42f, withSpikes = true)
+        burstParticles(player.x, player.y, 30, Color(0xFF6EE7B7), 330f)
+        triggerHitstop(0.032f)
+        triggerSpeedlines(0.68f)
+        spawnDamageNumber(player.x, player.y - 64f, "★ BẠO PHONG!", Color(0xFF6EE7B7), true)
+        shakeIntensity = maxOf(shakeIntensity, 8.5f + ratio * 5f)
+        GameSfx.play(GameSfx.SfxId.WIND_VORTEX_BLAST)
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    // HỆ LÔI (elem_loi) — TAP: TỐC ĐỘ TIA CHỚP / HOLD–RELEASE: LÔI DẪN 6 MỤC TIÊU
+    // ════════════════════════════════════════════════════════════════════════
+
+    private fun startLoiSkill(slot: Int) {
+        if (slot < 0 || slot >= currentProgress.unlockedSkillSlots) return
+        if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
+        if (player.energy < SkillSystem.LOI_TAP_COST) {
+            spawnDamageNumber(player.x, player.y - 42f, "THIẾU NĂNG LƯỢNG", CrimsonHp, false)
+            return
+        }
+        loiHoldSlot = slot
+        loiHoldSec = 0f
+        loiChargeStarted = false
+        loiReleaseRequested = false
+        loiSkillLevel = (currentProgress.skillLevels["elem_loi"] ?: 1).coerceAtLeast(1)
+    }
+
+    private fun stopLoiSkill() {
+        loiHoldSlot = null
+        loiHoldSec = 0f
+        loiChargeStarted = false
+        loiReleaseRequested = false
+        if (player.isLoiCharging) {
+            player = player.copy(isLoiCharging = false, loiChargeSec = 0f, loiChargeRatio = 0f)
+        }
+    }
+
+    private fun updateLoiSkill(dt: Float) {
+        val slot = loiHoldSlot ?: return
+        if (currentProgress.equippedSkills[slot] != "elem_loi" || phase == GamePhase.DEFEAT) {
+            stopLoiSkill()
+            return
+        }
+        loiHoldSec += dt
+
+        if (!loiChargeStarted && loiHoldSec >= SkillSystem.LOI_HOLD_THRESHOLD_SEC) {
+            loiChargeStarted = true
+            spawnImpactRing(player.x, player.y, 92f, ElementType.LOI.color, 0.24f, withSpikes = false)
+            burstParticles(player.x, player.y, 12, ElementType.LOI.color, 180f)
+        }
+
+        if (loiChargeStarted) {
+            val chargeDur = (loiHoldSec - SkillSystem.LOI_HOLD_THRESHOLD_SEC).coerceAtLeast(0f)
+            val ratio = (chargeDur / 1.25f).coerceIn(0f, 1f)
+            player = player.copy(
+                isLoiCharging = true,
+                loiChargeSec = chargeDur,
+                loiChargeRatio = ratio,
+                attackTimer = 0.12f
+            )
+            // Tia sét giật xung quanh người khi tụ lực
+            if (Random.nextFloat() < dt * (12f + ratio * 14f)) {
+                val a1 = Random.nextFloat() * (Math.PI * 2f).toFloat()
+                val a2 = a1 + 1.4f + Random.nextFloat() * 1.1f
+                val r = 42f + ratio * 30f
+                spawnLightning(
+                    player.x + cos(a1) * r, player.y - 10f + sin(a1) * r * 0.72f,
+                    player.x + cos(a2) * r, player.y - 10f + sin(a2) * r * 0.72f,
+                    if (Random.nextBoolean()) ElementType.LOI.color else StormCyan, 0.14f, 3.6f
+                )
+            }
+        }
+
+        if (loiReleaseRequested) {
+            val wasCharge = loiChargeStarted
+            val ratio = player.loiChargeRatio
+            stopLoiSkill()
+            if (wasCharge) {
+                releaseLoiChainBlink(slot, ratio)
+            } else {
+                castLoiTapDash(slot)
+            }
+        }
+    }
+
+    private fun castLoiTapDash(slot: Int) {
+        if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
+        if (player.energy < SkillSystem.LOI_TAP_COST) return
+        val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)
+        val power = SkillTreeManager.getSkillPower(currentProgress, "elem_loi")
+        skillSystem.setCooldown(slot, SkillSystem.LOI_TAP_COOLDOWN * cdrMult)
+
+        // Lướt theo hướng joystick của nhân vật (nếu đứng yên lấy hướng mặt/aim)
+        val dir = if (moveInput.length() > 0.12f) moveInput.normalized() else resolveAimDirection()
+        val startX = player.x
+        val startY = player.y
+        val endX = (startX + dir.x * SkillSystem.LOI_DASH_DIST_PX).coerceIn(70f, worldWidth - 70f)
+        val endY = (startY + dir.y * SkillSystem.LOI_DASH_DIST_PX).coerceIn(80f, worldHeight - 70f)
+
+        for (i in 1..3) {
+            val f = i / 4f
+            activeAfterimages.add(GhostAfterimage(startX + (endX - startX) * f, startY + (endY - startY) * f, dir.x, 0.76f - f * 0.18f))
+        }
+        player = player.copy(
+            x = endX, y = endY,
+            facingX = dir.x, facingY = dir.y,
+            energy = (player.energy - SkillSystem.LOI_TAP_COST).coerceAtLeast(0f),
+            invulnTimer = maxOf(player.invulnTimer, 0.28f),
+            attackTimer = 0.24f
+        )
+
+        val dashDmg = currentStats.attack * power
+        for (e in activeEnemies) {
+            if (e.hp <= 0f) continue
+            if (distPointToSegment(e.x, e.y, startX, startY, endX, endY) <= 58f + e.radius) {
+                damageEnemy(e, dashDmg, ElementType.LOI.color, knockback = 25f, stunSec = 0.18f, element = ElementType.LOI)
+            }
+        }
+
+        spawnLightning(startX, startY - 12f, endX, endY - 12f, ElementType.LOI.color, 0.26f, 5.8f)
+        spawnLightning(startX, startY - 4f, endX, endY - 4f, IceWhite, 0.20f, 3.2f)
+        spawnFlashLine((startX + endX) * 0.5f, (startY + endY) * 0.5f, atan2(dir.y, dir.x), SkillSystem.LOI_DASH_DIST_PX + 60f, ElementType.LOI.color, 0.22f)
+        burstParticles(endX, endY, 16, ElementType.LOI.color, 250f)
+        triggerSpeedlines(0.55f)
+        shakeIntensity = maxOf(shakeIntensity, 5.2f)
+        GameSfx.play(GameSfx.SfxId.LOI_DASH)
+    }
+
+    private fun releaseLoiChainBlink(slot: Int, chargeRatio: Float) {
+        if ((skillSystem.cooldowns[slot] ?: 0f) > 0f) return
+        if (player.energy < SkillSystem.LOI_HOLD_COST) {
+            spawnDamageNumber(player.x, player.y - 42f, "CẦN 22 NĂNG LƯỢNG!", CrimsonHp, false)
+            return
+        }
+        val cdrMult = (1f - currentStats.cooldownReduction).coerceIn(0.5f, 1f)
+        val power = SkillTreeManager.getSkillPower(currentProgress, "elem_loi")
+        skillSystem.setCooldown(slot, SkillSystem.LOI_HOLD_COOLDOWN * cdrMult)
+
+        val targets = activeEnemies
+            .filter { it.hp > 0f && hypot(it.x - player.x, it.y - player.y) <= SkillSystem.LOI_CHAIN_RANGE_PX }
+            .sortedBy { hypot(it.x - player.x, it.y - player.y) }
+            .take(SkillSystem.LOI_CHAIN_MAX_TARGETS)
+
+        player = player.copy(
+            energy = (player.energy - SkillSystem.LOI_HOLD_COST).coerceAtLeast(0f),
+            invulnTimer = maxOf(player.invulnTimer, 0.45f),
+            attackTimer = 0.34f
+        )
+
+        val perHitDmg = currentStats.attack * power * (0.95f + chargeRatio * 0.55f)
+        var prevX = player.x
+        var prevY = player.y
+
+        if (targets.isEmpty()) {
+            val aim = resolveAimDirection()
+            val endX = (player.x + aim.x * 260f).coerceIn(70f, worldWidth - 70f)
+            val endY = (player.y + aim.y * 260f).coerceIn(80f, worldHeight - 70f)
+            spawnLightning(prevX, prevY - 12f, endX, endY - 12f, ElementType.LOI.color, 0.30f, 6.0f)
+            spawnImpactRing(endX, endY, 110f, ElementType.LOI.color, 0.32f, withSpikes = true)
+            player = player.copy(x = endX, y = endY, facingX = aim.x, facingY = aim.y)
+            GameSfx.play(GameSfx.SfxId.LOI_CHAIN)
+            return
+        }
+
+        if (targets.size == 1) {
+            // Quy tắc đơn mục tiêu: chia đôi 6 lần -> chém liên tục tại chỗ 3 lần!
+            val target = targets.first()
+            val tx = target.x.coerceIn(70f, worldWidth - 70f)
+            val ty = target.y.coerceIn(80f, worldHeight - 70f)
+            spawnLightning(prevX, prevY - 12f, tx, ty - 12f, ElementType.LOI.color, 0.32f, 6.4f)
+            activeAfterimages.add(GhostAfterimage(prevX, prevY, if (tx >= prevX) 1f else -1f, 0.72f))
+            player = player.copy(x = (tx - 24f).coerceIn(70f, worldWidth - 70f), y = ty, facingX = 1f)
+            repeat(3) { i ->
+                val slashAngle = -0.7f + i * 0.72f
+                activeSlashes.add(SlashArc(tx, ty, slashAngle, 128f, if (i == 2) IceWhite else ElementType.LOI.color, 0.28f + i * 0.06f, 0.34f, sweepDeg = 165f, thicknessScale = 1.45f))
+                spawnFlashLine(tx, ty, slashAngle, 260f, ElementType.LOI.color, 0.22f + i * 0.05f)
+                spawnLightning(tx + (i - 1) * 44f, ty - 280f, tx, ty, if (i % 2 == 0) ElementType.LOI.color else StormCyan, 0.26f, 5.2f)
+                if (target.hp > 0f) {
+                    damageEnemy(target, perHitDmg * 0.85f, ElementType.LOI.color, knockback = 12f, stunSec = 0.25f, element = ElementType.LOI)
+                }
+            }
+            spawnImpactRing(tx, ty, 152f, ElementType.LOI.color, 0.40f, withSpikes = true)
+            burstParticles(tx, ty, 28, ElementType.LOI.color, 280f)
+            spawnDamageNumber(tx, ty - target.radius - 36f, "★ TAM LIÊN LÔI!", ElementType.LOI.color, true)
+            triggerHitstop(0.042f)
+            triggerSpeedlines(0.82f)
+            shakeIntensity = maxOf(shakeIntensity, 9.5f)
+            GameSfx.play(GameSfx.SfxId.LOI_CHAIN)
+            return
+        }
+
+        // Đa mục tiêu (2..6 địch): tốc biến liên hoàn, gắn ấn Lôi & liên kết Lôi Dẫn
+        val groupId = nextLoiDanGroupId++
+        for (target in targets) {
+            val tx = target.x.coerceIn(70f, worldWidth - 70f)
+            val ty = target.y.coerceIn(80f, worldHeight - 70f)
+            activeAfterimages.add(GhostAfterimage(prevX, prevY, if (tx >= prevX) 1f else -1f, 0.72f))
+            spawnLightning(prevX, prevY - 12f, tx, ty - 12f, ElementType.LOI.color, 0.34f, 6.2f)
+            spawnLightning(prevX, prevY - 8f, tx, ty - 8f, StormCyan, 0.26f, 3.2f)
+            spawnFlashLine((prevX + tx) * 0.5f, (prevY + ty) * 0.5f, atan2(ty - prevY, tx - prevX), hypot(tx - prevX, ty - prevY).coerceAtLeast(80f), ElementType.LOI.color, 0.22f)
+            target.loiDanGroupId = groupId
+            target.loiDanTimer = ElementSystem.LOI_DAN_DURATION_SEC
+            damageEnemy(target, perHitDmg, ElementType.LOI.color, knockback = 18f, stunSec = 0.25f, element = ElementType.LOI)
+            burstParticles(tx, ty, 12, ElementType.LOI.color, 230f)
+            prevX = tx
+            prevY = ty
+        }
+
+        player = player.copy(x = (prevX + 24f).coerceIn(70f, worldWidth - 70f), y = prevY)
+        spawnImpactRing(prevX, prevY, 158f, ElementType.LOI.color, 0.42f, withSpikes = true)
+        spawnDamageNumber(prevX, prevY - 62f, "★ LÔI DẪN ×${targets.size}!", ElementType.LOI.color, true)
+        triggerHitstop(0.045f)
+        triggerSpeedlines(0.86f)
+        triggerScreenFlash(ElementType.LOI.color, 0.28f)
+        shakeIntensity = maxOf(shakeIntensity, 10.5f)
+        GameSfx.play(GameSfx.SfxId.LOI_CHAIN)
+    }
+
+    private fun propagateLoiDanDamage(source: EnemyEntity, rawDmg: Float) {
+        if (propagatingLoiDan || source.loiDanTimer <= 0f || source.loiDanGroupId == 0) return
+        val share = rawDmg * ElementSystem.LOI_DAN_SHARE_PCT
+        if (share < 2f) return
+        propagatingLoiDan = true
+        try {
+            val group = source.loiDanGroupId
+            for (other in activeEnemies) {
+                if (other.id == source.id || other.hp <= 0f) continue
+                if (other.loiDanGroupId == group && other.loiDanTimer > 0f) {
+                    other.hp = (other.hp - share).coerceAtLeast(0f)
+                    other.hitFlashTimer = 0.08f
+                    spawnLightning(source.x, source.y - 12f, other.x, other.y - 12f, ElementType.LOI.color, 0.20f, 3.8f)
+                    spawnDamageNumber(other.x + (Random.nextFloat() - 0.5f) * 18f, other.y - other.radius - 16f, "${share.toInt()} ⚡", ElementType.LOI.color, false)
+                }
+            }
+        } finally {
+            propagatingLoiDan = false
+        }
+    }
+
     private fun resolveAimDirection(): Vec2 {
         val manual = manualAimInput
         if (manual != null && manual.length() > 0.15f) return manual.normalized()
@@ -2605,13 +3139,16 @@ class GameEngine {
 
         updateClones(dt)
         updateFireBreath(dt)
+        updateKimSkill(dt)
         updateWindSphere(dt)
         updateWaterSkill(dt)
         updateTsunamiWaves(dt)
         updateRainZones(dt)
         updateMocSkill(dt)
+        updateMocGreatTrees(dt)
         updateMocSummons(dt)
         updateThoSkill(dt)
+        updateLoiSkill(dt)
         updateMeteors(dt)
         updateElementZones(dt)
         updateTornadoes(dt)
@@ -2703,6 +3240,7 @@ class GameEngine {
             }
             val rx3 = ElementSystem.resolveReaction3(trio)
             enemy.marks.clear()
+            enemy.markTimer = 0f
             enemy.chainElements.clear()
             enemy.chainTimer = 0f
             triggerReactionEffect(enemy, rx3, trio)
@@ -2711,6 +3249,7 @@ class GameEngine {
 
         if (enemy.marks.isEmpty()) {
             enemy.marks.add(element)
+            enemy.markTimer = ElementSystem.ELEMENT_MARK_DURATION_SEC
             return
         }
 
@@ -2718,24 +3257,71 @@ class GameEngine {
         val rx2 = ElementSystem.resolveReaction2(existing, element)
         if (rx2 != null) {
             enemy.marks.clear()
+            enemy.markTimer = 0f
+            if (rx2.isNeutralCancel) {
+                // Thổ + Lôi: Triệt tiêu ấn còn lại, KHÔNG gây sát thương hay hiệu ứng gì
+                enemy.chainElements.clear()
+                enemy.chainTimer = 0f
+                spawnSpellBurst(ElementBurstKind.LOI_CANCEL, enemy.x, enemy.y, 0f, 72f, Color(0xFF94A3B8), IceWhite, 0.36f)
+                spawnDamageNumber(enemy.x, enemy.y - enemy.radius - 22f, "TRIỆT TIÊU", Color(0xFFCBD5E1), false)
+                return
+            }
             enemy.chainElements.clear()
             enemy.chainElements.add(existing)
             enemy.chainElements.add(element)
-            enemy.chainTimer = 5.5f
+            enemy.chainTimer = ElementSystem.ELEMENT_MARK_DURATION_SEC
             triggerReactionEffect(enemy, rx2, setOf(existing, element))
         } else {
             if (enemy.marks.size >= 2) enemy.marks.removeAt(0)
             enemy.marks.add(element)
+            enemy.markTimer = ElementSystem.ELEMENT_MARK_DURATION_SEC
         }
     }
 
     private fun triggerReactionEffect(enemy: EnemyEntity, rx: ElementalReaction, elements: Set<ElementType>) {
+        if (rx.isNeutralCancel) return
         val dmg = currentStats.attack * rx.damageMult
         enemy.hp = (enemy.hp - dmg).coerceAtLeast(0f)
         enemy.hitFlashTimer = 0.14f
+        if (rx.stunSec > 0f) enemy.stunTimer = maxOf(enemy.stunTimer, if (enemy.kind == EnemyKind.BOSS) rx.stunSec * 0.45f else rx.stunSec)
         if (rx.rootSec > 0f) enemy.rootTimer = maxOf(enemy.rootTimer, if (enemy.kind == EnemyKind.BOSS) rx.rootSec * 0.5f else rx.rootSec)
         if (rx.slowSec > 0f) enemy.slowTimer = maxOf(enemy.slowTimer, rx.slowSec)
         if (rx.blindSec > 0f) enemy.blindTimer = maxOf(enemy.blindTimer, rx.blindSec)
+        propagateLoiDanDamage(enemy, dmg)
+
+        // Lôi + Thủy: Điện Cảm — lan sát thương sang các kẻ địch chưa dính ấn trong phạm vi
+        if (rx.name == "Điện Cảm") {
+            val spreadDmg = currentStats.attack * 1.10f
+            for (other in activeEnemies) {
+                if (other.id == enemy.id || other.hp <= 0f) continue
+                if (other.marks.isEmpty() && hypot(other.x - enemy.x, other.y - enemy.y) <= ElementSystem.LOI_THUY_SPREAD_RADIUS_PX + other.radius) {
+                    other.hp = (other.hp - spreadDmg).coerceAtLeast(0f)
+                    other.hitFlashTimer = 0.12f
+                    spawnLightning(enemy.x, enemy.y - 12f, other.x, other.y - 12f, Color(0xFF67E8F9), 0.28f, 4.4f)
+                    spawnDamageNumber(other.x, other.y - other.radius - 14f, "${spreadDmg.toInt()} ĐIỆN", Color(0xFF67E8F9), true)
+                    burstParticles(other.x, other.y, 8, Color(0xFF67E8F9), 160f)
+                    propagateLoiDanDamage(other, spreadDmg)
+                }
+            }
+        }
+
+        // Phong + Lôi: Lốc Xoáy Lôi
+        if (rx.name == "Lốc Xoáy Lôi" && activeTornadoes.size < 4) {
+            val aim = Vec2(enemy.x - player.x, enemy.y - player.y).normalized()
+            activeTornadoes.add(
+                TornadoEntity(
+                    id = nextTornadoId++,
+                    x = enemy.x, y = enemy.y,
+                    vx = aim.x * 135f, vy = aim.y * 135f,
+                    radius = 108f, pullRadius = 258f,
+                    tickDamage = currentStats.attack * 0.42f,
+                    life = 3.5f, maxLife = 3.5f,
+                    absorbedElement = ElementType.LOI,
+                    isLightningSwirl = true,
+                    visualScale = 1.24f
+                )
+            )
+        }
 
         if (rx.knockback > 0f) {
             val kb = if (enemy.kind == EnemyKind.BOSS) rx.knockback * 0.18f else rx.knockback
@@ -2849,6 +3435,16 @@ class GameEngine {
             "Nham Thạch" -> {
                 spawnSpellBurst(ElementBurstKind.LAVA_PILLAR, x, y + 6f, 0f, 158f, EmberOrange, EmberGold, 0.76f)
             }
+            "Điện Cảm" -> {
+                spawnSpellBurst(ElementBurstKind.LOI_ELECTROCUTE, x, y, 0f, 185f, Color(0xFF67E8F9), ElementType.LOI.color, 0.62f)
+            }
+            "Quá Tải" -> {
+                spawnSpellBurst(ElementBurstKind.LOI_OVERLOAD, x, y, 0f, 195f, Color(0xFFFF6E9C), EmberGold, 0.68f)
+                spawnLightning(x - 32f, y - 300f, x, y, Color(0xFFFF6E9C), 0.28f, 5.8f)
+            }
+            "Lốc Xoáy Lôi" -> {
+                spawnSpellBurst(ElementBurstKind.TORNADO_CYCLONE, x, y, 0f, 165f, ElementType.LOI.color, StormCyan, 0.74f)
+            }
 
             // 10 Phản ứng 3 hệ (Đại hợp kích!)
             "Hồng Thủy Lâm" -> {
@@ -2960,8 +3556,12 @@ class GameEngine {
                 t.y = nextY
             }
 
-            // Smoothly enlarge visual height & width when transformed into Fire Tornado (Gió + Hỏa)
-            val targetScale = if (t.isFireSwirl) 1.48f else 1.0f
+            // Smoothly enlarge visual height & width when transformed into Fire / Lightning Tornado
+            val targetScale = when {
+                t.isFireSwirl -> 1.48f
+                t.isLightningSwirl -> 1.32f
+                else -> 1.0f
+            }
             t.visualScale += (targetScale - t.visualScale) * (dt * 4.5f).coerceIn(0f, 1f)
 
             // Also ignite if tornado sweeps over an active Fire Zone or touches a Fire Projectile
@@ -2985,10 +3585,17 @@ class GameEngine {
                 val dist = hypot(dx, dy)
                 if (dist <= t.pullRadius + e.radius) {
                     // Absorb first non-KIM element from marked enemies inside the vortex
-                    if (!t.isFireSwirl && t.absorbedElement == null) {
+                    if (!t.isFireSwirl && !t.isLightningSwirl && t.absorbedElement == null) {
                         val otherElem = e.marks.firstOrNull { it != ElementType.KIM }
                         if (otherElem == ElementType.HOA) {
                             igniteTornado(t)
+                        } else if (otherElem == ElementType.LOI) {
+                            t.isLightningSwirl = true
+                            t.absorbedElement = ElementType.LOI
+                            t.radius *= 1.2f
+                            t.tickDamage *= 1.4f
+                            spawnImpactRing(t.x, t.y, t.radius * 1.6f, ElementType.LOI.color, 0.36f, withSpikes = true)
+                            spawnDamageNumber(t.x, t.y - 110f, "★ LỐC XOÁY LÔI!", ElementType.LOI.color, true)
                         } else if (otherElem != null) {
                             t.absorbedElement = otherElem
                             spawnDamageNumber(t.x, t.y - 96f, "HẤP THỤ ${otherElem.shortName}!", otherElem.color, true)
@@ -3135,6 +3742,14 @@ class GameEngine {
                     e.airVelY = 0f
                     burstParticles(e.x, e.y + 10f, 5, Color(0xFFAA8B73), 90f)
                 }
+            }
+            if (e.markTimer > 0f) {
+                e.markTimer = (e.markTimer - dt).coerceAtLeast(0f)
+                if (e.markTimer <= 0f) e.marks.clear()
+            }
+            if (e.loiDanTimer > 0f) {
+                e.loiDanTimer = (e.loiDanTimer - dt).coerceAtLeast(0f)
+                if (e.loiDanTimer <= 0f) e.loiDanGroupId = 0
             }
             if (e.chainTimer > 0f) {
                 e.chainTimer -= dt
@@ -3390,6 +4005,7 @@ class GameEngine {
         if (element != null && enemy.hp > 0f) {
             applyElementMark(enemy, element)
         }
+        propagateLoiDanDamage(enemy, finalDmg)
         return finalDmg
     }
 
@@ -3409,6 +4025,8 @@ class GameEngine {
             stopWindSphere(applyCooldown = false)
             stopWaterSkill(applyCooldown = false)
             stopMocSkill()
+            stopKimSkill()
+            stopLoiSkill()
             exitHoaThan(applyCooldown = false)
             phase = GamePhase.DEFEAT
             showBanner("BẠN ĐÃ NGÃ GỤC", 3f)
@@ -3544,6 +4162,7 @@ class GameEngine {
                     animTime = s.animTime, mergePulseTimer = s.mergePulseTimer
                 )
             },
+            mocGreatTrees = activeMocGreatTrees.map { it.copy(boundEnemyIds = it.boundEnemyIds.toList()) },
             meteors = activeMeteors.filter { it.active }.map { m ->
                 MeteorSnapshot(
                     id = m.id, targetX = m.targetX, targetY = m.targetY,

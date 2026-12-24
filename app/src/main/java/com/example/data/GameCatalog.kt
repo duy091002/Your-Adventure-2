@@ -308,7 +308,7 @@ object GameCatalog {
             name = "Phong Long Quyển",
             branch = SkillBranch.ELEMENTAL,
             type = SkillType.ACTIVE,
-            description = "Phóng 1 lốc xoáy đi thẳng, liên tục xoay & hút kẻ địch vào tâm kèm gắn Ấn Kim.",
+            description = "Ấn: Phóng 1 lốc xoáy đi thẳng hút địch & gắn Ấn Kim. Giữ–Thả: Tạo Vòm Gió Xanh quanh bản thân (không thể di chuyển), liên tục hút & giữ địch ở rìa vòng (càng giữ càng to); thả ra tung sóng khí hất tung & đẩy văng xa!",
             maxLevel = 5, tier = 1, column = 0,
             energyCost = 22f, cooldownSec = 4.6f,
             basePower = 1.60f, powerPerLevel = 0.28f,
@@ -330,7 +330,7 @@ object GameCatalog {
             name = "Mộc Linh Ấn",
             branch = SkillBranch.ELEMENTAL,
             type = SkillType.ACTIVE,
-            description = "Ấn: Sinh Hình Nhân (1 + cấp/2, 10 mana, CD 4s; HP 30%, ATK 20%, tầm 6m, tồn tại vĩnh viễn; đủ 10 tự hợp nhất thành Mộc Nhân Khổng Lồ AOE 3m choáng 0.5s). Giữ–Thả: Rễ Trói (15 mana, CD 8s; trói 2→4s + độc 5% MaxHP/s trong 5s, tầm 8m). Gặp Hỏa kích hoạt Hỏa Bồi Rễ (+50% dmg & cháy lan 3m)!",
+            description = "Ấn: Sinh Hình Nhân (1 + cấp/2, 10 mana, CD 4s; HP 30%, ATK 20%, tồn tại vĩnh viễn; đủ 10 tự hợp nhất thành Mộc Nhân Khổng Lồ). Giữ–Thả: Triệu hồi Cổ Thụ Khổng Lồ tự mọc dây leo trói địch xung quanh (trói 2→4s + độc 5% MaxHP/s trong 5s, gắn Ấn Mộc 12s). Gặp Hỏa kích hoạt Hỏa Bồi Rễ!",
             maxLevel = 5, tier = 2, column = -1,
             energyCost = 10f, cooldownSec = 4.0f,
             basePower = 1.0f, powerPerLevel = 0.2f,
@@ -353,7 +353,7 @@ object GameCatalog {
             name = "Thạch Đế Ấn",
             branch = SkillBranch.ELEMENTAL,
             type = SkillType.ACTIVE,
-            description = "Ấn: Thiên Thạch (3 + cấp/3 tối đa 9 viên, 10 mana, CD 4s; rơi lên tối đa 3 địch gần nhất trong 10m sau 0.5s, AOE 2m, 80% ATK, chậm 50% 2s). Giữ–Thả: Hóa Thần (20 mana, CD 12s, tối đa 5s; +30% Giáp, +20% HP tối đa; nút Thổ/Đánh chuyển thành Đánh Thường Cường Hóa AOE 3m, 80% ATK, hất tung 1s).",
+            description = "Ấn: Thiên Thạch (3 + cấp/3 tối đa 9 viên, 10 mana, CD 4s; AOE 2m, 80% ATK, chậm 50% 2s). Giữ đủ lâu: Hóa Thần 8s (+30% Giáp, +20% HP tối đa). Trong 8s nút Thổ đổi thành Đấm Thần (hồi chiêu bằng đánh thường, AOE tượng thần cực lớn & hất tung 1s).",
             maxLevel = 5, tier = 2, column = 1,
             energyCost = 10f, cooldownSec = 4.0f,
             basePower = 0.80f, powerPerLevel = 0.12f,
@@ -370,6 +370,17 @@ object GameCatalog {
             energyCost = 0f, cooldownSec = 0f,
             basePower = 0.08f, powerPerLevel = 0.06f,
             element = ElementType.THO, shortLabel = "THẦN\nĐẤT"
+        ),
+        SkillNodeData(
+            id = "elem_loi",
+            name = "Lôi Đình Ấn",
+            branch = SkillBranch.ELEMENTAL,
+            type = SkillType.ACTIVE,
+            description = "Ấn: Tốc Độ Tia Chớp — lướt nhanh theo hướng joystick gây sát thương & gắn Ấn Lôi 12s. Giữ–Thả: Tụ sét quanh người rồi tốc biến chém sấm qua tối đa 6 địch gần nhất, gắn Lôi Dẫn (mọi sát thương truyền sang nhau 6s). Nếu chỉ có 1 địch sẽ chém liên tục 3 lần tại chỗ! (Lôi+Thủy: Điện Cảm, Lôi+Hỏa: Quá Tải choáng, Phong+Lôi: Lốc Lôi, Thổ+Lôi: Triệt tiêu, Mộc+Lôi: Không hiệu ứng.)",
+            maxLevel = 5, tier = 3, column = 0,
+            energyCost = 12f, cooldownSec = 3.2f,
+            basePower = 1.25f, powerPerLevel = 0.25f,
+            element = ElementType.LOI, shortLabel = "LÔI"
         ),
 
         // === NHÁNH VÕ KỸ & PHÂN THÂN ===
