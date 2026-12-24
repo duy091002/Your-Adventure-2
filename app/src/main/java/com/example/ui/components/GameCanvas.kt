@@ -301,8 +301,8 @@ fun GameCanvas(
 
                 // 7b2. Mộc Great Trees (Cổ Thụ Trói — tự mọc dây leo trói địch)
                 snapshot.mocGreatTrees.forEach { tree ->
-                    if (tree.x < left - tree.radius - 120f || tree.x > left + viewW + tree.radius + 120f ||
-                        tree.y < top - tree.radius - 220f || tree.y > top + viewH + tree.radius + 120f
+                    if (tree.x < left - tree.radius - 180f || tree.x > left + viewW + tree.radius + 180f ||
+                        tree.y < top - tree.radius - 360f || tree.y > top + viewH + tree.radius + 140f
                     ) return@forEach
                     drawMocGreatTree2D(tree, snapshot.enemies, snapshot.elapsedSec)
                 }

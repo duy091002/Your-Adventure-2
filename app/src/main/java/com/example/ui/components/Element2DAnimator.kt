@@ -2849,6 +2849,20 @@ internal fun DrawScope.drawMocChannelVfx2D(player: PlayerState, time: Float) {
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), phase = -time * 180f)
     )
     drawMokutonLotus(tipX, tipY, size = 10f + ratio * 6f, openProgress = 0.4f + ratio * 0.6f, time = time * 1.5f, fade = 0.90f)
+
+    // 5. Drifting pink sakura petals & soft sunbeam preview heralding the Guardian Tree
+    for (p in 0 until 7) {
+        val phase = time * 1.4f + p * 0.95f
+        val pxOff = sin(phase * 1.3f + p) * (42f + ratio * 38f)
+        val pyOff = -((phase * 28f) % (95f + ratio * 45f))
+        drawGuardianSakuraPetal(
+            cx = px + pxOff,
+            cy = py + 10f + pyOff,
+            size = 4.5f + (p % 3) * 1.4f,
+            angleDeg = (time * 90f + p * 52f) % 360f,
+            alpha = (0.72f + ratio * 0.25f)
+        )
+    }
 }
 
 // ── Shinsu Senju & Chibaku Tensei Manga Primitives ───────────────────────────
@@ -3507,99 +3521,438 @@ internal fun DrawScope.drawHoaThanAura2D(player: PlayerState, time: Float) {
     drawLine(SenjuInk, Offset(px - 3f, headY + 12f), Offset(px + 3f, headY + 12f), strokeWidth = 1.5f)
 }
 
-// ── 12. Mộc Great Tree, Phong Wind Vortex Dome, Lôi Charge & Lôi Dẫn Chains ──
+// ── Guardian Tree Palette (from user reference: magical-tree-guardian) ───────
+private val GuardianBarkInk = Color(0xFF231510)
+private val GuardianBarkDeep = Color(0xFF472C22)
+private val GuardianBarkMid = Color(0xFF7B5032)
+private val GuardianBarkWarm = Color(0xFFB58045)
+private val GuardianBarkSun = Color(0xFFE6BE6B)
+private val GuardianDuskHalo = Color(0xFF2E2744)
+private val GuardianCanopyDeep = Color(0xFF213C24)
+private val GuardianCanopyMid = Color(0xFF4A782D)
+private val GuardianCanopyMoss = Color(0xFF8DBA47)
+private val GuardianCanopySun = Color(0xFFDCEB70)
+private val GuardianCanopyGlow = Color(0xFFF3F8A6)
+private val GuardianWispCyan = Color(0xFF47D8FF)
+private val GuardianWispCore = Color(0xFFE8FCFF)
+private val GuardianPetalLight = Color(0xFFFFDCE9)
+private val GuardianPetalMid = Color(0xFFF5A9C6)
+private val GuardianSunbeam = Color(0xFFFFEC8B)
+
+private fun DrawScope.drawGuardianSakuraPetal(
+    cx: Float,
+    cy: Float,
+    size: Float,
+    angleDeg: Float,
+    alpha: Float
+) {
+    rotate(degrees = angleDeg, pivot = Offset(cx, cy)) {
+        val petal = Path().apply {
+            moveTo(cx, cy + size * 0.9f)
+            cubicTo(cx - size * 0.85f, cy + size * 0.25f, cx - size * 0.72f, cy - size * 0.75f, cx - size * 0.14f, cy - size * 0.88f)
+            lineTo(cx, cy - size * 0.56f)
+            lineTo(cx + size * 0.14f, cy - size * 0.88f)
+            cubicTo(cx + size * 0.72f, cy - size * 0.75f, cx + size * 0.85f, cy + size * 0.25f, cx, cy + size * 0.9f)
+            close()
+        }
+        drawPath(petal, color = GuardianPetalLight.copy(alpha = alpha.coerceIn(0f, 1f)))
+        drawPath(petal, color = GuardianPetalMid.copy(alpha = (alpha * 0.45f).coerceIn(0f, 1f)), style = Stroke(width = 0.9f))
+    }
+}
+
+private fun DrawScope.drawGuardianLeafCluster(
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    sunStrength: Float,
+    fade: Float,
+    seed: Int
+) {
+    if (rx <= 2f || ry <= 2f) return
+    val lobes = 9
+    // Deep forest underside silhouette
+    val basePath = Path().apply {
+        for (i in 0 until lobes) {
+            val a = (i / lobes.toFloat()) * (PI * 2f).toFloat()
+            val wobble = 0.84f + 0.18f * sin(a * 3f + seed * 1.7f)
+            val lx = cx + cos(a) * rx * wobble
+            val ly = cy + sin(a) * ry * wobble + ry * 0.10f
+            val rSub = rx * (0.34f + 0.08f * cos(a * 2f + seed))
+            addOval(Rect(lx - rSub, ly - rSub * 0.78f, lx + rSub, ly + rSub * 0.78f))
+        }
+    }
+    drawPath(basePath, color = GuardianCanopyDeep.copy(alpha = 0.95f * fade))
+
+    // Rich olive-emerald middle tufts
+    val midPath = Path().apply {
+        for (i in 0 until 7) {
+            val a = (i / 7f) * (PI * 2f).toFloat() + 0.35f
+            val lx = cx + cos(a) * rx * 0.66f - rx * 0.05f
+            val ly = cy + sin(a) * ry * 0.60f - ry * 0.04f
+            val rSub = rx * (0.31f + 0.07f * sin(a * 3f + seed))
+            addOval(Rect(lx - rSub, ly - rSub * 0.74f, lx + rSub, ly + rSub * 0.74f))
+        }
+    }
+    drawPath(midPath, color = GuardianCanopyMid.copy(alpha = 0.94f * fade))
+
+    // Sunlit moss-green upper-left crowns
+    val mossPath = Path().apply {
+        for (i in 0 until 5) {
+            val t = i / 4f
+            val lx = cx - rx * (0.58f - t * 0.85f)
+            val ly = cy - ry * (0.14f + 0.44f * sin(t * PI.toFloat()))
+            val rSub = rx * (0.28f - 0.04f * t)
+            addOval(Rect(lx - rSub, ly - rSub * 0.70f, lx + rSub, ly + rSub * 0.70f))
+        }
+    }
+    drawPath(mossPath, color = GuardianCanopyMoss.copy(alpha = (0.76f + sunStrength * 0.22f) * fade))
+
+    // Bright dappled chartreuse-yellow highlights catching top-left sunbeams
+    if (sunStrength > 0.15f) {
+        for (i in 0 until 4) {
+            val t = i / 3f
+            val lx = cx - rx * (0.48f - t * 0.56f)
+            val ly = cy - ry * (0.28f + 0.30f * sin(t * PI.toFloat()))
+            val rSub = rx * (0.20f - 0.025f * i) * (0.8f + sunStrength * 0.3f)
+            drawCircle(
+                color = lerp(GuardianCanopySun, GuardianCanopyGlow, (sunStrength - 0.2f).coerceIn(0f, 1f)).copy(alpha = 0.88f * sunStrength * fade),
+                radius = rSub,
+                center = Offset(lx, ly)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawGuardianButterfly(
+    cx: Float,
+    cy: Float,
+    size: Float,
+    time: Float,
+    seed: Float,
+    fade: Float
+) {
+    val flap = 0.55f + 0.45f * abs(sin(time * 9.5f + seed))
+    // Soft luminous cyan halo
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(GuardianWispCyan.copy(alpha = 0.62f * fade), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = size * 2.4f
+        ),
+        radius = size * 2.4f,
+        center = Offset(cx, cy)
+    )
+    // 4 fluttering spirit wings
+    val wingW = size * 0.95f * flap
+    val wingH = size * 0.72f
+    for (side in -1..1 step 2) {
+        drawOval(
+            color = GuardianWispCyan.copy(alpha = 0.90f * fade),
+            topLeft = Offset(cx + (if (side < 0) -wingW * 1.15f else wingW * 0.15f), cy - wingH * 1.05f),
+            size = Size(wingW, wingH)
+        )
+        drawOval(
+            color = GuardianWispCyan.copy(alpha = 0.80f * fade),
+            topLeft = Offset(cx + (if (side < 0) -wingW * 0.92f else wingW * 0.12f), cy + wingH * 0.06f),
+            size = Size(wingW * 0.8f, wingH * 0.78f)
+        )
+    }
+    drawCircle(color = GuardianWispCore.copy(alpha = fade), radius = size * 0.34f, center = Offset(cx, cy))
+}
 
 internal fun DrawScope.drawMocGreatTree2D(tree: MocGreatTreeEntity, enemies: List<EnemyEntity>, time: Float) {
     val age = tree.maxLife - tree.life
-    val grow = (age / 0.22f).coerceIn(0f, 1f)
+    val rawGrow = (age / 0.26f).coerceIn(0f, 1f)
+    // Elastic sprout curve for weighty impact
+    val grow = 1f - (1f - rawGrow) * (1f - rawGrow) * (1f - rawGrow)
     val fade = (tree.life / 0.55f).coerceIn(0f, 1f)
     val cx = tree.x
     val cy = tree.y
+    val sway = sin(time * 1.9f + tree.id) * 4.5f
 
-    // Soft moss aura showing bind radius
+    // 1. Gameplay bind-radius moss aura & dashed ring
     drawCircle(
         brush = Brush.radialGradient(
-            listOf(FoliageBright.copy(alpha = 0.24f * fade), FoliageDark.copy(alpha = 0.12f * fade), Color.Transparent),
+            listOf(GuardianCanopyMoss.copy(alpha = 0.22f * fade), GuardianCanopyDeep.copy(alpha = 0.12f * fade), Color.Transparent),
             center = Offset(cx, cy), radius = tree.radius
         ),
         radius = tree.radius, center = Offset(cx, cy)
     )
     drawCircle(
-        color = FoliageBright.copy(alpha = 0.42f * fade),
+        color = FoliageBright.copy(alpha = 0.44f * fade),
         radius = tree.radius, center = Offset(cx, cy),
         style = Stroke(width = 3.0f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), phase = -time * 40f))
     )
 
-    // Animated writhing vines reaching out from the colossal tree to every bound enemy!
+    // 2. Soft twilight indigo depth halo behind the tree so golden bark & face pop on any map
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(GuardianDuskHalo.copy(alpha = 0.34f * fade), Color.Transparent),
+            center = Offset(cx, cy - 115f * grow),
+            radius = 165f * grow + 10f
+        ),
+        radius = 165f * grow + 10f,
+        center = Offset(cx, cy - 115f * grow)
+    )
+
+    // 3. Animated writhing emerald vines latching onto every bound enemy
     for (enemyId in tree.boundEnemyIds) {
         val e = enemies.firstOrNull { it.id == enemyId && it.hp > 0f } ?: continue
         val mx = (cx + e.x) * 0.5f + sin(time * 7f + enemyId) * 20f
         val my = (cy + e.y) * 0.5f - 18f + cos(time * 6f + enemyId) * 14f
         val vine = Path().apply {
-            moveTo(cx, cy - 8f)
+            moveTo(cx, cy - 6f)
             quadraticTo(mx, my, e.x, e.y - 6f)
         }
-        drawPath(vine, color = BarkInk.copy(alpha = 0.85f * fade), style = Stroke(width = 11f * fade, cap = StrokeCap.Round))
-        drawPath(vine, color = FoliageMid.copy(alpha = 0.92f * fade), style = Stroke(width = 6.5f * fade, cap = StrokeCap.Round))
-        drawPath(vine, color = FoliageBright.copy(alpha = 0.78f * fade), style = Stroke(width = 2.5f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = GuardianBarkInk.copy(alpha = 0.85f * fade), style = Stroke(width = 11f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = GuardianCanopyMid.copy(alpha = 0.94f * fade), style = Stroke(width = 6.5f * fade, cap = StrokeCap.Round))
+        drawPath(vine, color = FoliageBright.copy(alpha = 0.82f * fade), style = Stroke(width = 2.5f * fade, cap = StrokeCap.Round))
     }
 
-    // Grounded flared ancient roots
-    for (i in 0 until 5) {
-        val a = (i / 5f) * (PI * 2f).toFloat() + 0.3f
-        drawGnarledForestRoot(cx, cy + 6f, a, (68f + (i % 2) * 18f) * grow, 13f * fade, time + i, fade, charred = false)
+    // 4. Sweeping buttress roots & grounded forest moss
+    val trunkH = 228f * grow
+    val baseW = 54f * grow
+    val topW = 20f * grow
+
+    // Back side grass shadow bed
+    drawOval(
+        color = GuardianCanopyDeep.copy(alpha = 0.65f * fade),
+        topLeft = Offset(cx - 122f * grow, cy - 8f),
+        size = Size(244f * grow, 44f * grow)
+    )
+
+    // Sweeping boughs behind canopy (startFrac, dir, reach, rise, thick)
+    val boughDefs = listOf(
+        floatArrayOf(0.56f, -1f, 96f, 48f, 20f),
+        floatArrayOf(0.52f, 1f, 98f, 40f, 21f),
+        floatArrayOf(0.70f, -1f, 122f, 64f, 15f),
+        floatArrayOf(0.68f, 1f, 112f, 58f, 14f),
+        floatArrayOf(0.84f, -1f, 78f, 56f, 11f),
+        floatArrayOf(0.82f, 1f, 80f, 54f, 11f)
+    )
+    for (boughDef in boughDefs) {
+        val startFrac = boughDef[0]
+        val dir = boughDef[1]
+        val reach = boughDef[2] * grow
+        val rise = boughDef[3] * grow
+        val thick = boughDef[4] * grow
+        val sx = cx + dir * (baseW * (0.42f - startFrac * 0.14f))
+        val sy = cy - trunkH * startFrac
+        val ex = sx + dir * reach + sway * (0.45f + startFrac * 0.5f)
+        val ey = sy - rise
+        val bough = Path().apply {
+            moveTo(sx, sy + thick * 0.55f)
+            quadraticTo(sx + dir * reach * 0.45f, sy - rise * 0.18f + thick * 0.35f, ex, ey)
+            quadraticTo(sx + dir * reach * 0.46f, sy - rise * 0.48f - thick * 0.25f, sx, sy - thick * 0.55f)
+            close()
+        }
+        drawPath(bough, color = if (dir < 0f) GuardianBarkWarm.copy(alpha = fade) else GuardianBarkMid.copy(alpha = fade))
+        // Highlight strip along sunlit top edge
+        drawLine(
+            color = if (dir < 0f) GuardianBarkSun.copy(alpha = 0.72f * fade) else GuardianBarkWarm.copy(alpha = 0.45f * fade),
+            start = Offset(sx, sy - thick * 0.30f),
+            end = Offset(ex - dir * 8f * grow, ey + 2f * grow),
+            strokeWidth = (thick * 0.24f).coerceAtLeast(1.5f),
+            cap = StrokeCap.Round
+        )
+        drawPath(bough, color = GuardianBarkInk.copy(alpha = 0.90f * fade), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
     }
 
-    // Towering ancient Mokuton trunk
-    val trunkH = 148f * grow
-    val trunkW = 34f * grow
+    // 5. Massive flared buttress roots spreading wide across ground
+    val rootAngles = listOf(
+        Triple(-128f, 26f, 22f),
+        Triple(-86f, 34f, 19f),
+        Triple(-44f, 36f, 16f),
+        Triple(0f, 34f, 14f),
+        Triple(46f, 36f, 16f),
+        Triple(88f, 33f, 20f),
+        Triple(130f, 25f, 22f)
+    )
+    for ((endOx, endOy, rootW) in rootAngles) {
+        val tx = cx + endOx * grow
+        val ty = cy + endOy * grow
+        val startOx = (endOx * 0.28f) * grow
+        val rootPath = Path().apply {
+            moveTo(cx + startOx - rootW * 0.58f * grow, cy - 38f * grow)
+            quadraticTo(cx + endOx * 0.45f * grow, cy - 4f * grow, tx - rootW * 0.36f * grow, ty)
+            quadraticTo(tx, ty + 8f * grow, tx + rootW * 0.36f * grow, ty)
+            quadraticTo(cx + endOx * 0.54f * grow, cy + 12f * grow, cx + startOx + rootW * 0.58f * grow, cy - 32f * grow)
+            close()
+        }
+        drawPath(
+            rootPath,
+            brush = Brush.horizontalGradient(
+                listOf(
+                    if (endOx <= 0f) GuardianBarkSun.copy(alpha = 0.95f * fade) else GuardianBarkWarm.copy(alpha = fade),
+                    GuardianBarkMid.copy(alpha = fade),
+                    GuardianBarkDeep.copy(alpha = 0.96f * fade)
+                ),
+                startX = minOf(cx + startOx, tx) - 18f,
+                endX = maxOf(cx + startOx, tx) + 18f
+            )
+        )
+        drawPath(rootPath, color = GuardianBarkInk.copy(alpha = 0.92f * fade), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+    }
+
+    // 6. Towering tapered Guardian Trunk with golden-left sunlight & striated bark
     val trunk = Path().apply {
-        moveTo(cx - trunkW * 1.15f, cy + 12f)
-        cubicTo(cx - trunkW * 0.72f, cy - trunkH * 0.35f, cx - trunkW * 0.85f, cy - trunkH * 0.75f, cx - trunkW * 0.48f, cy - trunkH)
-        lineTo(cx + trunkW * 0.48f, cy - trunkH)
-        cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
+        moveTo(cx - baseW * 1.18f, cy + 18f * grow)
+        cubicTo(
+            cx - baseW * 0.80f, cy - trunkH * 0.28f,
+            cx - baseW * 0.62f, cy - trunkH * 0.62f,
+            cx - topW + sway * 0.35f, cy - trunkH
+        )
+        lineTo(cx + topW + sway * 0.35f, cy - trunkH)
+        cubicTo(
+            cx + baseW * 0.62f, cy - trunkH * 0.62f,
+            cx + baseW * 0.80f, cy - trunkH * 0.28f,
+            cx + baseW * 1.18f, cy + 18f * grow
+        )
         close()
     }
-    drawPath(trunk, color = BarkMid.copy(alpha = fade))
     drawPath(
-        Path().apply {
-            moveTo(cx + trunkW * 0.1f, cy - trunkH)
-            lineTo(cx + trunkW * 0.48f, cy - trunkH)
-            cubicTo(cx + trunkW * 0.85f, cy - trunkH * 0.72f, cx + trunkW * 0.75f, cy - trunkH * 0.34f, cx + trunkW * 1.15f, cy + 12f)
-            lineTo(cx + trunkW * 0.12f, cy + 12f)
-            close()
-        },
-        color = BarkShadow.copy(alpha = 0.72f * fade)
+        trunk,
+        brush = Brush.horizontalGradient(
+            listOf(
+                GuardianBarkSun.copy(alpha = 0.96f * fade),
+                GuardianBarkWarm.copy(alpha = 0.98f * fade),
+                GuardianBarkMid.copy(alpha = 0.98f * fade),
+                GuardianBarkDeep.copy(alpha = 0.98f * fade)
+            ),
+            startX = cx - baseW,
+            endX = cx + baseW
+        )
     )
-    // Bark ridge ink lines
-    for (r in -1..1) {
-        drawLine(
-            BarkInk.copy(alpha = 0.7f * fade),
-            Offset(cx + r * trunkW * 0.38f, cy + 6f),
-            Offset(cx + r * trunkW * 0.22f, cy - trunkH * 0.85f),
-            strokeWidth = 2.2f
+    // Vertical bark striations curving upward toward the canopy
+    for (r in -4..4) {
+        val f = r / 4.5f
+        val linePath = Path().apply {
+            moveTo(cx + f * baseW * 0.95f, cy + 14f * grow)
+            quadraticTo(
+                cx + f * baseW * 0.56f, cy - trunkH * 0.44f,
+                cx + f * topW * 0.88f + sway * 0.32f, cy - trunkH * 0.94f
+            )
+        }
+        drawPath(
+            linePath,
+            color = (if (r < 0) GuardianBarkInk.copy(alpha = 0.46f * fade) else GuardianBarkInk.copy(alpha = 0.66f * fade)),
+            style = Stroke(width = if (abs(r) == 2) 2.2f else 1.4f, cap = StrokeCap.Round)
         )
     }
-    drawPath(trunk, color = BarkInk.copy(alpha = fade), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+    drawPath(trunk, color = GuardianBarkInk.copy(alpha = 0.95f * fade), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
 
-    // Lush multi-tiered dappled sunlit chartreuse canopy
-    val canopyY = cy - trunkH - 12f
-    val sway = sin(time * 2.4f + tree.id) * 5f
-    val clusters = listOf(
-        Triple(-56f, 12f, 52f),
-        Triple(54f, 14f, 50f),
-        Triple(-34f, -26f, 54f),
-        Triple(36f, -22f, 52f),
-        Triple(0f, -40f, 64f)
-    )
-    for ((ox, oy, rad) in clusters) {
-        val r = rad * grow
-        drawCircle(color = FoliageDark.copy(alpha = 0.94f * fade), radius = r, center = Offset(cx + ox + sway, canopyY + oy + 6f))
-        drawCircle(color = FoliageMid.copy(alpha = 0.95f * fade), radius = r * 0.88f, center = Offset(cx + ox + sway, canopyY + oy))
-        drawCircle(color = FoliageBright.copy(alpha = 0.86f * fade), radius = r * 0.58f, center = Offset(cx + ox - r * 0.16f + sway, canopyY + oy - r * 0.18f))
+    // 7. Grass tufts along the root base
+    for (g in -5..5) {
+        val gx = cx + g * 20f * grow
+        val gy = cy + 20f * grow + abs(g) * 1.4f * grow
+        val gh = (12f + (abs(g * 3) % 4) * 3.5f) * grow
+        drawLine(
+            color = if (g <= 1) GuardianCanopyMoss.copy(alpha = fade) else GuardianCanopyMid.copy(alpha = fade),
+            start = Offset(gx, gy + 4f),
+            end = Offset(gx + (if (g % 2 == 0) -4f else 4f) * grow, gy - gh),
+            strokeWidth = 3.4f * grow,
+            cap = StrokeCap.Round
+        )
     }
-    // Sacred lotus bloom accent atop canopy
-    drawMokutonLotus(cx + sway, canopyY - 28f, 22f * grow, openProgress = 1f, time = time, fade = fade, blazing = false)
+
+    // 9. Lush scalloped multi-tier canopy (matching sunlit top-left Ghibli crown!)
+    val canopyY = cy - trunkH + 14f * grow
+    val tiers = listOf(
+        // (offsetX, offsetY, rx, ry, sunStrength)
+        Triple(-108f, 66f, 44f to 28f) to 0.72f,
+        Triple(104f, 64f, 46f to 28f) to 0.28f,
+        Triple(-76f, 18f, 52f to 34f) to 0.85f,
+        Triple(76f, 22f, 50f to 32f) to 0.42f,
+        Triple(-42f, -20f, 58f to 40f) to 0.98f,
+        Triple(42f, -14f, 56f to 38f) to 0.56f,
+        Triple(0f, -44f, 68f to 46f) to 0.92f
+    )
+    tiers.forEachIndexed { idx, (posAndSize, sun) ->
+        val (ox, oy, radii) = posAndSize
+        val (rx, ry) = radii
+        drawGuardianLeafCluster(
+            cx = cx + ox * grow + sway * (0.6f + (idx % 3) * 0.25f),
+            cy = canopyY + oy * grow,
+            rx = rx * grow,
+            ry = ry * grow,
+            sunStrength = sun,
+            fade = fade,
+            seed = tree.id + idx * 7
+        )
+    }
+
+    // 10. Diagonal golden sunbeams slanting from upper-left across the canopy & face
+    for (b in 0 until 3) {
+        val bx = cx - (96f - b * 54f) * grow + sway * 0.3f
+        val beamW = (26f + b * 8f) * grow
+        val beam = Path().apply {
+            moveTo(bx, canopyY - 82f * grow)
+            lineTo(bx + beamW, canopyY - 82f * grow)
+            lineTo(bx + beamW + 138f * grow, cy - 10f * grow)
+            lineTo(bx + 114f * grow, cy - 10f * grow)
+            close()
+        }
+        drawPath(
+            beam,
+            brush = Brush.verticalGradient(
+                listOf(
+                    GuardianSunbeam.copy(alpha = (0.18f - b * 0.03f) * fade),
+                    GuardianSunbeam.copy(alpha = 0.05f * fade),
+                    Color.Transparent
+                ),
+                startY = canopyY - 82f * grow,
+                endY = cy
+            )
+        )
+    }
+
+    // 10. Four glowing cyan-blue spirit butterflies fluttering in the upper boughs
+    val wisps = listOf(
+        Triple(-26f, -158f, 7.5f),
+        Triple(28f, -138f, 7.0f),
+        Triple(72f, -108f, 6.2f),
+        Triple(-72f, -118f, 5.8f)
+    )
+    wisps.forEachIndexed { idx, (wx, wy, sz) ->
+        val flutterX = sin(time * 2.1f + idx * 1.9f) * 10f
+        val flutterY = cos(time * 2.8f + idx * 1.4f) * 7f
+        drawGuardianButterfly(
+            cx = cx + wx * grow + sway * 0.5f + flutterX,
+            cy = cy + wy * grow + flutterY,
+            size = sz * grow,
+            time = time,
+            seed = idx * 2.3f,
+            fade = fade
+        )
+    }
+
+    // 13. Drifting pink sakura petals around the canopy, face, and scattered on the ground
+    for (p in 0 until 16) {
+        val phase = (time * (0.42f + (p % 4) * 0.12f) + p * 0.37f) % 1f
+        val baseAngle = (p * 47f) % 360f
+        val startX = cx + ((p % 7) - 3) * 34f * grow
+        val driftX = sin(time * 1.6f + p * 1.3f) * 24f + phase * 36f
+        val px = startX + driftX
+        val py = (canopyY - 26f * grow) + phase * (trunkH + 64f * grow)
+        drawGuardianSakuraPetal(
+            cx = px,
+            cy = py,
+            size = (4.2f + (p % 3) * 1.4f) * grow,
+            angleDeg = (baseAngle + time * (52f + (p % 3) * 24f)) % 360f,
+            alpha = (0.90f * fade) * (1f - phase * 0.25f)
+        )
+    }
+    // Fallen pink petals resting on the mossy ground
+    for (f in -4..4) {
+        drawGuardianSakuraPetal(
+            cx = cx + f * 23f * grow + (if (f % 2 == 0) 6f else -5f),
+            cy = cy + 26f * grow + abs(f % 3) * 6f * grow,
+            size = 4.6f * grow,
+            angleDeg = f * 38f,
+            alpha = 0.85f * fade
+        )
+    }
 }
 
 internal fun DrawScope.drawWindVortexDome2D(player: PlayerState, time: Float) {
